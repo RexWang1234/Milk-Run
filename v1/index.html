@@ -1,0 +1,1979 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>偷偷挤奶 · Demo</title>
+<style>
+  :root { --ink:#2340C8; --blue:#2340C8; --red:#E5222A; --coral:#F0674C; --pale:#FCE8CF; --line:#C9D2F4; --grey:#5568C9; --cream:#FFF4DF; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; min-height:100%; background:#fff; color:var(--ink);
+    font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif; }
+  body { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:16px; min-height:100vh; }
+  #stage { position:relative; width:min(960px,100%); aspect-ratio:960/600; border:2px solid var(--ink); border-radius:8px;
+    overflow:hidden; background:var(--pale); cursor:crosshair; outline:none; user-select:none; -webkit-user-select:none; touch-action:none; }
+  #stage.danger { border-color:var(--red); box-shadow:0 0 0 4px rgba(229,34,42,.35); }
+  canvas { width:100%; height:100%; display:block; }
+  /* HUD 按 960×600 排版，再跟着画面一起等比缩放，窗口变窄也不会挤在一起 */
+  #ui { position:absolute; left:0; top:0; width:960px; height:600px; transform-origin:0 0; transform:scale(var(--s,1)); pointer-events:none; }
+  /* HUD 垫一块白底蓝框的小牌子，背景再花也看得清 */
+  .hud { position:absolute; pointer-events:none; transition:opacity .4s; background:rgba(255,255,255,.94); border:3px solid var(--blue); border-radius:12px; padding:8px 12px; }
+  #stage.celebrating .hud, #stage.celebrating #hint { opacity:0; }
+  .label { display:inline-block; font-size:13px; font-weight:900; letter-spacing:.1em; background:var(--blue); color:#fff; padding:1px 8px 2px; }
+  #milk { left:16px; top:16px; display:flex; align-items:flex-end; gap:12px; }
+  #bottle { display:block; flex-shrink:0; }
+  #bottleFill { transition:y .15s ease-out, height .15s ease-out; }
+  #milkNum { font-size:22px; line-height:26px; font-weight:900; color:var(--blue); }
+  #milkNum small { font-size:14px; font-weight:500; color:var(--ink); }
+  #combo { font-size:13px; font-weight:700; color:var(--blue); min-height:18px; }
+  #risk { right:16px; top:16px; width:270px; display:flex; flex-direction:column; gap:5px; }
+  #risk .row { display:flex; justify-content:space-between; align-items:baseline; }
+  #susPct { font-size:14px; font-weight:900; color:var(--red); }
+  #noiseNote { font-size:12px; font-weight:700; color:var(--blue); }
+  .bar { position:relative; width:100%; height:16px; border:3px solid var(--ink); border-radius:8px; background:#fff; overflow:hidden; }
+  #susFill { width:0%; height:100%; background:var(--red); }
+  #noiseFill { width:0%; height:100%; background:var(--blue); }
+  #noiseTick { position:absolute; top:0; width:3px; height:100%; background:var(--red); }
+  #meta { font-size:13px; font-weight:500; color:var(--grey); text-align:right; }
+  .pill { position:absolute; display:flex; align-items:center; height:28px; padding:0 12px; border-radius:6px; font-size:13px; font-weight:700; letter-spacing:.06em; color:#fff; pointer-events:none; white-space:nowrap; }
+  #alert { left:50%; top:20px; transform:translateX(-50%); background:var(--red); display:none; }
+  #hint { left:20px; bottom:20px; background:var(--ink); }
+  #toast { left:50%; bottom:64px; transform:translateX(-50%); background:var(--ink); opacity:0; transition:opacity .15s; }
+
+  #overlay { position:absolute; inset:0; background:rgba(255,244,223,.95); display:flex; align-items:center; justify-content:space-between; gap:32px; padding:0 5.5%; cursor:default; pointer-events:auto; }
+  #overlay.night { background:rgba(14,22,96,.5); color:#fff; }
+  .ovMain { display:flex; flex-direction:column; align-items:flex-start; gap:14px; flex:1; min-width:0; }
+  .ovSide { display:flex; flex-direction:column; align-items:flex-start; gap:10px; flex-shrink:0; }
+  #overlay h1 { margin:0 0 8px; font-size:52px; line-height:56px; font-weight:900; letter-spacing:-.02em; color:#fff; background:var(--blue);
+    padding:10px 22px 14px; box-shadow:8px 8px 0 var(--cream), 8px 8px 0 3px var(--blue); }
+  #overlay.night h1 { background:#fff; color:var(--blue); box-shadow:8px 8px 0 #1A2A8F, 8px 8px 0 3px #fff; }
+  #overlay p { margin:0; font-size:15px; line-height:24px; max-width:440px; }
+  #overlay ul { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; font-size:14px; line-height:22px; }
+  #overlay b { font-weight:700; }
+  kbd { display:inline-block; min-width:24px; padding:0 5px; border:2px solid var(--ink); border-radius:6px; font:700 12px/20px inherit; text-align:center; background:#fff; color:var(--ink); }
+  #ovBtn { font:900 18px/1 inherit; color:#fff; background:var(--blue); border:3px solid var(--ink); border-radius:10px; padding:14px 28px; cursor:pointer; }
+  #overlay.night #ovBtn { border-color:#fff; }
+  #ovBtn:focus-visible, .lv:focus-visible, .cyc button:focus-visible { outline:3px solid var(--red); outline-offset:2px; }
+  #levels { display:grid; grid-template-columns:repeat(3, 148px); gap:8px; }
+  #rank { font-size:13px; font-weight:900; letter-spacing:.04em; }
+  .stars { color:var(--coral); font-weight:900; letter-spacing:.12em; font-size:17px; }
+  #overlay.night .stars { color:#FBD46B; }
+  .lv.locked { opacity:.45; cursor:not-allowed; }
+  .cyc.locked .v { font-size:12px; opacity:.7; }
+  .cyc button:disabled { opacity:.3; cursor:not-allowed; }
+  #unlockAll { align-self:stretch; font:700 12px/1 inherit; color:var(--blue); background:#fff; border:2px dashed var(--blue); border-radius:8px; padding:8px 10px; cursor:pointer; }
+  .lv { display:flex; flex-direction:column; gap:1px; align-items:flex-start; padding:7px 10px; background:#fff; color:var(--blue); border:3px solid var(--blue); border-radius:10px; cursor:pointer; text-align:left; font:inherit; }
+  .lv b { font-size:15px; line-height:20px; font-weight:900; }
+  .lv span { font-size:12px; line-height:16px; }
+  .lv.on { background:var(--blue); color:#fff; }
+  #wardrobe { display:flex; gap:12px; align-items:stretch; background:#fff; border:3px solid var(--blue); border-radius:12px; padding:10px; color:var(--blue); }
+  #lookPreview { width:126px; height:202px; background:var(--cream); border-radius:8px; flex-shrink:0; }
+  #lookRows { display:flex; flex-direction:column; justify-content:space-between; gap:6px; }
+  .cyc { display:flex; align-items:center; gap:6px; font-size:13px; }
+  .cyc .k { width:34px; font-weight:900; }
+  .cyc .v { width:74px; text-align:center; font-weight:700; }
+  .cyc button { width:26px; height:26px; padding:0; border:2px solid var(--blue); border-radius:7px; background:#fff; color:var(--blue); font:900 13px/1 inherit; cursor:pointer; }
+  #lookNote { font-size:12px; line-height:17px; font-weight:700; padding-top:2px; }
+
+  .foot { margin:0; font-size:13px; color:var(--grey); text-align:center; }
+  .foot button, #tune button { font:700 13px/1 inherit; color:var(--ink); background:#fff; border:2px solid var(--ink); border-radius:6px; padding:5px 10px; cursor:pointer; }
+  #tune { width:min(960px,100%); border:2px solid var(--ink); border-radius:8px; padding:16px 20px; display:flex; flex-direction:column; gap:14px; }
+  #tune[hidden] { display:none; }
+  .thead { display:flex; align-items:baseline; gap:12px; font-size:13px; color:var(--grey); }
+  .thead strong { font-size:18px; font-weight:900; color:var(--ink); }
+  .thead button { margin-left:auto; }
+  #tuneRows { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:8px 28px; }
+  .trow { display:flex; align-items:center; gap:10px; font-size:14px; }
+  .trow span { width:128px; flex-shrink:0; }
+  .trow input { flex:1; min-width:0; accent-color:var(--blue); }
+  .trow output { width:54px; flex-shrink:0; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
+  .tout { display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--grey); }
+  .tout textarea { font:13px/20px ui-monospace,Menlo,monospace; color:var(--ink); border:2px solid var(--line); border-radius:6px; padding:6px 8px; resize:none; }
+</style>
+</head>
+<body>
+<div id="stage" tabindex="0">
+  <canvas id="c" width="960" height="600"></canvas>
+
+  <div id="ui">
+    <div id="milk" class="hud">
+      <svg id="bottle" width="44" height="104" viewBox="0 0 44 104" aria-hidden="true">
+        <defs><clipPath id="bottleClip"><path d="M15 9 L29 9 L29 22 C29 28 40 30 40 42 L40 92 C40 97 37 100 32 100 L12 100 C7 100 4 97 4 92 L4 42 C4 30 15 28 15 22 Z"/></clipPath></defs>
+        <path d="M15 9 L29 9 L29 22 C29 28 40 30 40 42 L40 92 C40 97 37 100 32 100 L12 100 C7 100 4 97 4 92 L4 42 C4 30 15 28 15 22 Z" fill="#fff"/>
+        <rect id="bottleFill" clip-path="url(#bottleClip)" x="0" y="100" width="44" height="0" fill="#2340C8"/>
+        <path d="M15 9 L29 9 L29 22 C29 28 40 30 40 42 L40 92 C40 97 37 100 32 100 L12 100 C7 100 4 97 4 92 L4 42 C4 30 15 28 15 22 Z" fill="none" stroke="#2340C8" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="12" y="1" width="20" height="9" rx="3" fill="#2340C8"/>
+      </svg>
+      <div>
+        <div id="combo"></div>
+        <div class="label">奶量</div>
+        <div id="milkNum">0<small> / 500 ml</small></div>
+      </div>
+    </div>
+
+    <div id="risk" class="hud">
+      <div class="row"><div class="label">怀疑度</div><div id="susPct">0%</div></div>
+      <div class="bar"><div id="susFill"></div></div>
+      <div class="row"><div class="label">声音</div><div id="noiseNote">过红线会被听到</div></div>
+      <div class="bar"><div id="noiseFill"></div><div id="noiseTick"></div></div>
+      <div id="meta"></div>
+    </div>
+
+    <div id="alert" class="pill">有人在看</div>
+    <div id="hint" class="pill">WASD 走路 · 鼠标转头 · 左键挤</div>
+    <div id="toast" class="pill"></div>
+
+    <div id="overlay">
+      <div class="ovMain">
+        <h1 id="ovTitle">偷偷挤奶</h1>
+        <div id="rank"></div>
+        <p id="ovBody"></p>
+        <ul id="ovList"></ul>
+        <div id="levels"></div>
+        <button id="ovBtn" type="button">开始</button>
+      </div>
+      <div class="ovSide">
+        <div class="label">搭档 · 换装</div>
+        <div id="wardrobe">
+          <canvas id="lookPreview" width="252" height="404"></canvas>
+          <div id="lookRows"></div>
+        </div>
+        <button id="unlockAll" type="button"></button>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="foot">键盘备用：← → 或 Q E 转头 · 空格挤 · R 重来 · M 静音 · Esc 释放鼠标 · <button id="tuneBtn" type="button">调手感 (T)</button></p>
+<div id="tune" hidden>
+  <div class="thead"><strong>调手感</strong><span>拖动立刻生效，自动保存在这台电脑的浏览器里</span><button id="tuneReset" type="button">恢复默认</button></div>
+  <div id="tuneRows"></div>
+  <label class="tout"><span>改动过的数值（觉得顺手了，把这行发给我，我写成默认值）</span><textarea id="tuneOut" rows="2" readonly></textarea></label>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ───────────────────────── 关卡数据（加一关 = 加一段配置） ─────────────────────────
+   地图：# 墙  A 广告牌  V 售货机  B 书架  G 橱窗  K 小卖亭  M 镜子  L 储物柜  R 哑铃架  W 车窗  D 车门  . 地面  P 玩家起点  p 搭档起点
+   路人 behavior：patrol 按点位巡逻（默认）/ glance 坐着，偶尔抬头 / sweep 原地来回扫视（摄像头）
+   look = 朝向（弧度，0 朝右，π/2 朝下），pause = 在这个点停几秒 */
+const UP = -Math.PI / 2, DOWN = Math.PI / 2, LEFT = Math.PI, RIGHT = 0;
+const LEVELS = [
+  {
+    name: '公交车站', goal: 500, noiseLimit: 75, par: 80,
+    intro: '一个路人绕着广场巡逻，会在候车亭前停下来往里看。每 20 秒公交到站，下车的人会穿过广场。',
+    palette: { sky: '#F8C24A', arches: ['#F0674C', '#F59B3D', '#FBD46B'], floorFar: '#F3CC9C', floor: '#FCE8CF' },
+    map: [
+      '################',
+      '#..............#',
+      '#..............#',
+      '#..............#',
+      '#...######.....#',
+      '#...#....#..A..#',
+      '#...#....#..A..#',
+      '#..............#',
+      '#..............#',
+      '#..............#',
+      '#.Pp......VV...#',
+      '################',
+    ],
+    watchers: [{
+      kind: 'bucket', fov: 70, range: 7, speed: 1.3,
+      route: [{ x: 1.5, y: 2.5 }, { x: 14.5, y: 2.5 }, { x: 14.5, y: 8.5 }, { x: 7.0, y: 8.5, look: UP, pause: 2.5 }, { x: 1.5, y: 8.5 }],
+    }],
+    bus: { every: 20, kind: 'cap', fov: 70, range: 6, speed: 1.5,
+      route: [{ x: 11.5, y: 1.6 }, { x: 11.5, y: 3.4 }, { x: 10.5, y: 7.5 }, { x: 6.5, y: 9.5 }, { x: 1.6, y: 9.5 }] },
+    decor: [
+      { tex: 'sign', x: 11.5, y: 1.4, w: 0.23, h: 0.92 }, { tex: 'bench', x: 6.5, y: 5.3, w: 0.96, h: 0.64 },
+      { tex: 'plant', x: 13.5, y: 9.4, w: 0.36, h: 0.58 }, { tex: 'plant', x: 2.3, y: 3.3, w: 0.36, h: 0.58 },
+    ],
+  },
+  {
+    name: '图书馆', goal: 800, noiseLimit: 45, par: 130,
+    intro: '很安静：声音的红线只有平时的六成。两个读者偶尔抬头，抬头前头顶会先冒问号；管理员在书架间巡逻。',
+    palette: { sky: '#FBE7C2', arches: ['#F7BFA6', '#BFD0FF', '#F8C24A'], floorFar: '#E7B487', floor: '#F6D9B8' },
+    map: [
+      '##################',
+      '#................#',
+      '#.BB.BB.BB.BB....#',
+      '#................#',
+      '#.BB.BB.BB.BB....#',
+      '#................#',
+      '#.BB.BB.BB.BB....#',
+      '#................#',
+      '#................#',
+      '#.Pp.............#',
+      '#................#',
+      '##################',
+    ],
+    watchers: [
+      { kind: 'librarian', fov: 70, range: 7, speed: 1.15,
+        route: [{ x: 1.5, y: 1.5 }, { x: 13.5, y: 1.5 }, { x: 13.5, y: 5.5, pause: 1.2 }, { x: 1.5, y: 5.5 }] },
+      { kind: 'reader', behavior: 'glance', x: 15.2, y: 3.5, look: LEFT, fov: 60, range: 13 },
+      { kind: 'reader', behavior: 'glance', x: 15.2, y: 8.5, look: LEFT, fov: 60, range: 13 },
+    ],
+    decor: [
+      { tex: 'cart', x: 6.4, y: 8.4, w: 0.6, h: 0.5 }, { tex: 'plant', x: 16.3, y: 1.4, w: 0.36, h: 0.58 },
+      { tex: 'plant', x: 16.3, y: 10.5, w: 0.36, h: 0.58 }, { tex: 'cart', x: 14.6, y: 6.2, w: 0.6, h: 0.5 },
+    ],
+  },
+  {
+    name: '商场', goal: 1200, noiseLimit: 75, par: 190,
+    intro: '人多地方大：两个顾客各走各的路线，中间还有一个来回扫视的摄像头。上下两排店铺之间的凹口可以躲。',
+    palette: { sky: '#F0674C', arches: ['#F59B3D', '#FBD46B', '#FFF4DF'], floorFar: '#F2D2AE', floor: '#FFF4DF' },
+    map: [
+      '####################',
+      '#GGGG.GGGG..GGGG.GG#',
+      '#..................#',
+      '#..................#',
+      '#...KK......#......#',
+      '#...KK.............#',
+      '#.........#....KK..#',
+      '#Pp............KK..#',
+      '#...#..............#',
+      '#.........VV.......#',
+      '#..................#',
+      '#..................#',
+      '#GG.GGGG..GGGG.GGGG#',
+      '####################',
+    ],
+    watchers: [
+      { kind: 'bob', fov: 70, range: 7, speed: 1.25,
+        route: [{ x: 2.5, y: 2.5 }, { x: 17.5, y: 2.5 }, { x: 17.5, y: 5.5 }, { x: 7.5, y: 5.5 }, { x: 7.5, y: 3.5 }, { x: 2.5, y: 3.5 }] },
+      { kind: 'cap', fov: 70, range: 7, speed: 1.4,
+        route: [{ x: 17.5, y: 11.5 }, { x: 17.5, y: 8.5 }, { x: 6.5, y: 8.5 }, { x: 6.5, y: 11.5, pause: 1.5, look: UP }, { x: 2.5, y: 11.5 }, { x: 6.5, y: 11.5 }] },
+      { kind: 'camera', behavior: 'sweep', x: 9.5, y: 7.5, look: DOWN, sweepAmp: 1.0, sweepSpeed: 0.55, fov: 40, range: 8 },
+    ],
+    decor: [
+      { tex: 'palm', x: 1.5, y: 9.5, w: 0.5, h: 0.86 }, { tex: 'palm', x: 13.5, y: 2.6, w: 0.5, h: 0.86 },
+      { tex: 'banner', x: 8.5, y: 2.7, w: 0.4, h: 0.74 }, { tex: 'bench', x: 13.0, y: 10.6, w: 0.96, h: 0.64 },
+      { tex: 'banner', x: 17.6, y: 9.8, w: 0.4, h: 0.74 },
+    ],
+  },
+  {
+    name: '健身房', goal: 1500, noiseLimit: 95, par: 240,
+    intro: '大家都戴着耳机，声音很难被听到；但到处是眼睛。教练和保安各走一圈，跑步机上的人隔一会儿就回头张望。',
+    palette: { sky: '#2340C8', arches: ['#3F5BE0', '#F8C24A', '#F0674C'], floorFar: '#EBCDA8', floor: '#FFF4DF', edge: '#F0674C', edgeShade: '#D9553B', doodle: '#FFFFFF' },
+    map: [
+      '##################',
+      '#MMMMMMM...LLLLLL#',
+      '#................#',
+      '#................#',
+      '#...RR......#....#',
+      '#................#',
+      '#.........RR.....#',
+      '#................#',
+      '#...#............#',
+      '#.............RR.#',
+      '#.....Pp.........#',
+      '#................#',
+      '##################',
+    ],
+    watchers: [
+      { kind: 'coach', fov: 70, range: 7, speed: 1.3,
+        route: [{ x: 2.5, y: 2.5 }, { x: 15.5, y: 2.5 }, { x: 15.5, y: 5.5 }, { x: 2.5, y: 5.5 }] },
+      { kind: 'guard', fov: 70, range: 7, speed: 1.1,
+        route: [{ x: 16.5, y: 11.5 }, { x: 2.5, y: 11.5 }, { x: 2.5, y: 7.5, pause: 1.5, look: RIGHT }, { x: 16.5, y: 7.5 }] },
+      { kind: 'gym', behavior: 'glance', x: 8.6, y: 1.6, look: DOWN, fov: 90, range: 9 },
+      { kind: 'gym', behavior: 'glance', x: 9.9, y: 1.6, look: DOWN, fov: 90, range: 9 },
+      { kind: 'gym', behavior: 'glance', x: 13.3, y: 9.5, look: LEFT, fov: 90, range: 9 },
+    ],
+    decor: [
+      { tex: 'treadmill', x: 8.6, y: 1.74, w: 0.7, h: 0.7 }, { tex: 'treadmill', x: 9.9, y: 1.74, w: 0.7, h: 0.7 },
+      { tex: 'treadmill', x: 13.16, y: 9.5, w: 0.7, h: 0.7 }, { tex: 'press', x: 6.5, y: 8.5, w: 0.9, h: 0.72 },
+      { tex: 'ball', x: 11.5, y: 3.4, w: 0.4, h: 0.4 }, { tex: 'ball', x: 4.6, y: 10.6, w: 0.4, h: 0.4 }, { tex: 'plant', x: 16.4, y: 2.4, w: 0.36, h: 0.58 },
+    ],
+  },
+  {
+    name: '地铁', goal: 1800, noiseLimit: 95, par: 300,
+    intro: '行驶时车厢很吵，声音不容易被听到。每 20 秒到站：车一停立刻安静，声音红线降到一半，坐着的人都会抬头，还有人上下车。',
+    palette: { sky: '#FFF4DF', arches: ['#FBD46B', '#BFD0FF', '#F7BFA6'], floorFar: '#C3CDF2', floor: '#E9EEFB' },
+    // station：every 行驶多久到一站，stop 停多久，quietLimit 停站时的声音红线，boards 上下车的人走的路线
+    station: { every: 20, stop: 7, quietLimit: 45, kinds: ['cap', 'bob', 'bucket'],
+      boards: [
+        [{ x: 4.5, y: 2.5 }, { x: 4.5, y: 4.5 }, { x: 18.5, y: 4.5 }, { x: 18.5, y: 6.5 }],
+        [{ x: 19.5, y: 6.5 }, { x: 19.5, y: 3.5 }, { x: 11.5, y: 3.5 }, { x: 11.5, y: 2.5 }],
+      ] },
+    map: [
+      '##########################',
+      '#WWWDDWWWWWDDWWWWWDDWWWWW#',
+      '#..#..#...#..#...#..#....#',
+      '#........................#',
+      '#..........Pp............#',
+      '#........................#',
+      '#..#..#...#..#...#..#....#',
+      '#WWWDDWWWWWDDWWWWWDDWWWWW#',
+      '##########################',
+    ],
+    watchers: [
+      { kind: 'guard', fov: 70, range: 7, speed: 1.2, route: [{ x: 1.5, y: 4.5, pause: 1.5 }, { x: 24.5, y: 4.5, pause: 1.5 }] },
+      { kind: 'sitter', behavior: 'glance', x: 8.5, y: 2.45, look: DOWN, fov: 80, range: 6 },
+      { kind: 'sitter', behavior: 'glance', x: 15.5, y: 6.55, look: UP, fov: 80, range: 6 },
+      { kind: 'sitter', behavior: 'glance', x: 22.5, y: 2.45, look: DOWN, fov: 80, range: 6 },
+      { kind: 'sitter', behavior: 'glance', x: 1.6, y: 6.55, look: UP, fov: 80, range: 6 },
+    ],
+    decor: [
+      { tex: 'pole', x: 4.5, y: 3.4, w: 0.12, h: 1.0 }, { tex: 'pole', x: 11.5, y: 5.6, w: 0.12, h: 1.0 }, { tex: 'pole', x: 18.5, y: 3.4, w: 0.12, h: 1.0 },
+    ],
+  },
+];
+
+/* ───────────────────────── 搭档：体型与换装 ─────────────────────────
+   体型前六个数字决定画出来的身材；yieldMul / regenMul / noiseMul 是玩法上的取舍 */
+const BUILDS = {
+  lean:     { name: '精瘦',   note: '量少，回满最快，声音小',     sw: 78,  ww: 42, arm: 19, pec: 0.7, belly: 0, neck: 13, yieldMul: 0.8, regenMul: 1.45, noiseMul: 0.85 },
+  athletic: { name: '运动型', note: '各项均衡',                 sw: 94,  ww: 50, arm: 26, pec: 1.0, belly: 0, neck: 16, yieldMul: 1.0, regenMul: 1.0,  noiseMul: 1.0 },
+  bulky:    { name: '健美型', note: '量大，回满慢',             sw: 112, ww: 56, arm: 35, pec: 1.3, belly: 0, neck: 21, yieldMul: 1.3, regenMul: 0.72, noiseMul: 1.1 },
+  bear:     { name: '熊型',   note: '量最大，回满最慢，声音大', sw: 106, ww: 80, arm: 34, pec: 1.1, belly: 1, neck: 21, yieldMul: 1.5, regenMul: 0.6,  noiseMul: 1.25 },
+};
+const WARDROBE = [
+  ['build',  '体型', Object.keys(BUILDS), Object.fromEntries(Object.entries(BUILDS).map(([k, v]) => [k, v.name]))],
+  ['hair',   '发型', ['crop', 'part', 'buzz', 'curly', 'long', 'bald'], { crop: '短发', part: '侧分', buzz: '寸头', curly: '卷发', long: '长发', bald: '光头' }],
+  ['beard',  '胡子', ['none', 'mustache', 'beard'], { none: '无', mustache: '小胡子', beard: '络腮胡' }],
+  ['shorts', '短裤', ['plain', 'bands', 'stripe', 'dots', 'white'], { plain: '纯色', bands: '横条', stripe: '侧条', dots: '波点', white: '白色' }],
+  ['acc',    '配饰', ['none', 'chain', 'wristband', 'headband', 'cap', 'socks'], { none: '无', chain: '项链', wristband: '护腕', headband: '发带', cap: '棒球帽', socks: '条纹袜' }],
+];
+const look = { build: 'athletic', hair: 'crop', beard: 'none', shorts: 'plain', acc: 'chain' };
+
+/* ───────────────────────── 可调数值 ───────────────────────── */
+const T = {
+  baseYield: 10,        // 存量满时单次出奶 ml
+  reserveRegen: 0.35,   // 每秒回升的存量（0–1）
+  comboWindow: 1.2, comboMax: 10, comboStep: 0.1,
+  activeLinger: 1.0,    // 最后一次挤之后，手还"抬着"的秒数
+  susUp: 40, susReady: 12, susDown: 8,
+  noisePerSqueeze: 9,   // 每挤一下涨多少声音
+  noiseDecay: 11,       // 声音每秒回落
+  hearRange: 8,         // 声音过线时，多少格以内的路人会听到
+  suckFlow: 40,         // 嘴吸：每秒出奶 ml（存量满时）
+  suckNoise: 22,        // 嘴吸：每秒涨多少声音
+  playerSpeed: 2.7, partnerSpeed: 2.5, accel: 12,
+  turnSpeed: 2.4, mouseSens: 0.0026,
+  reach: 1.35, followDist: 1.15, minDist: 0.8,
+  speedMul: 1, rangeMul: 1, fovMul: 1,   // 路人的速度／视距／视角，相对关卡设定的倍数
+};
+const DEFAULTS = { ...T };
+
+/* ───────────────────────── 画布与常量 ───────────────────────── */
+const W = 960, H = 600, STRIP = 2, COLS = W / STRIP;
+const PLANE = 0.65, SCALE = (W / 2) / PLANE;                    // 深度为 1 时每个世界单位的像素数
+// 画风：钴蓝粗线稿 + 白色填充，暖色（珊瑚、橙、黄）大色块背景
+const BLUE = '#2340C8', BLUE_D = '#1C36AE', RED = '#E5222A', LINE = '#C9D2F4';
+const CORAL = '#F0674C', ORANGE = '#F59B3D', YELLOW = '#F8C24A', SUN = '#FBD46B';
+const PARTNER_W = 0.575, PARTNER_H = 0.92, TARGET_V = 0.329;    // 目标点高度固定，左右间距跟肩宽走
+const targetU = s => 0.5 + (s === 'L' ? -1 : 1) * BUILDS[look.build].sw * 0.4 / 300;
+const FONT = '"Noto Sans SC","PingFang SC",sans-serif';
+
+const $ = id => document.getElementById(id);
+const stage = $('stage'), canvas = $('c'), ctx = canvas.getContext('2d');
+const zbuf = new Float32Array(COLS);
+const store = {                                                 // 浏览器本地存储；用不了就算了
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* 只在本次生效 */ } },
+};
+
+// 成长：每关最多 3 星（过关 / 怀疑度没过半 / 限时内）。每 2 颗星升一级，等级解锁新东西
+const save = store.get('save-v1', { stars: {}, unlockAll: false });
+const totalStars = () => Object.values(save.stars).reduce((a, b) => a + b, 0);
+const playerLevel = () => 1 + Math.floor(totalStars() / 2);
+const UNLOCKS = [[2, '体型和发型'], [3, '嘴吸'], [4, '胡子、短裤、配饰']];
+const lockLevel = { build: 2, hair: 2, beard: 4, shorts: 4, acc: 4 };
+const unlocked = key => save.unlockAll || playerLevel() >= lockLevel[key];
+const canSuck = () => save.unlockAll || playerLevel() >= 3;
+const levelOpen = i => save.unlockAll || i === 0 || (save.stars[LEVELS[i - 1].name] || 0) > 0;
+
+// 声音红线：地铁停站时车厢安静，红线更低
+const noiseLimit = () => (level.station && state.stopped ? level.station.quietLimit : level['noiseLimit']);
+let levelIndex = 0, level = LEVELS[0], grid = level.map, MAP_W = grid[0].length, MAP_H = grid.length;
+function setLevel(i) {
+  levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i)); level = LEVELS[levelIndex];
+  grid = level.map; MAP_W = grid[0].length; MAP_H = grid.length; store.set('level-v1', levelIndex);
+}
+const cellAt = (cx, cy) => (cx < 0 || cy < 0 || cx >= MAP_W || cy >= MAP_H) ? '#' : grid[cy][cx];
+const isWall = (x, y) => { const ch = cellAt(Math.floor(x), Math.floor(y)); return ch !== '.' && ch !== 'P' && ch !== 'p'; };
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+const fmtTime = s => { const t = Math.floor(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const findCell = ch => {
+  for (let y = 0; y < MAP_H; y++) { const x = grid[y].indexOf(ch); if (x >= 0) return { x: x + 0.5, y: y + 0.5 }; }
+  return { x: 1.5, y: 1.5 };
+};
+
+/* ───────────────────────── 状态 ───────────────────────── */
+const state = { mode: 'menu' };
+let player, partner, watchers = [], trail, lastCrumb, floaters = [], doodles = [], hands, view;
+let horizon = H / 2;
+let celebrate = null, lastTargets = null;                       // 过关庆祝动画；最近一帧左右目标点的屏幕位置
+
+function reset() {
+  const p = findCell('P'), b = findCell('p');
+  player = { x: p.x, y: p.y, a: UP, moving: false, vx: 0, vy: 0, speed: 0 };
+  view = { bob: 0, kick: 0 };
+  partner = { x: b.x, y: b.y, stuck: 0 };
+  watchers = level.watchers.map(spawnWatcher);
+  trail = []; lastCrumb = { x: player.x, y: player.y }; floaters = []; doodles = [];
+  hands = { raise: 0, sq: { L: 0, R: 0 }, lean: { L: 0, R: 0 }, bob: 0 };
+  Object.assign(state, {
+    time: 0, milk: 0, sus: 0, peakSus: 0, noise: 0, peakNoise: 0, alarms: 0, deafUntil: 0, busClock: 0,
+    combo: 0, lastSide: null, lastSqueeze: -99, reserve: { L: 1, R: 1 }, seen: false, active: false, handsUp: false, toastT: 0, suck: 0, sucking: false, suckTick: 0, result: null, stopped: false, stationClock: 0, doorOpen: 0,
+  });
+}
+
+/* ───────────────────────── 输入 ───────────────────────── */
+const keys = {};
+addEventListener('keydown', e => {
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // 正在拖调手感滑杆时不抢按键
+  keys[e.code] = true;
+  if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  if ((e.code === 'Enter' || e.code === 'Space') && state.mode === 'celebrate') { if (celebrate.t > 0.8) endCelebration(); return; }
+  if (e.code === 'Space' && !e.repeat) trySqueeze();
+  if (e.code === 'KeyR') start();
+  if (e.code === 'KeyM') muted = !muted;
+  if (e.code === 'KeyT') toggleTune();
+  if (state.mode !== 'playing' && state.mode !== 'celebrate') {
+    if (/^Digit[1-9]$/.test(e.code) && +e.code.slice(5) <= LEVELS.length && levelOpen(+e.code.slice(5) - 1)) { setLevel(+e.code.slice(5) - 1); showMenu('menu'); }   // 按 1–3 选关
+    if (e.code === 'Enter') $('ovBtn').click();
+  }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; rmb = false; });
+
+function lockPointer() {
+  if (document.pointerLockElement === stage || !stage.requestPointerLock) return;
+  try { const r = stage.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (_) { /* 没有指针锁定也能用键盘玩 */ }
+}
+let rmb = false;                                                // 右键按住 = 吸
+stage.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mouseup', e => { if (e.button === 2) rmb = false; });
+stage.addEventListener('mousedown', e => {
+  if (e.button === 2) { rmb = true; return; }
+  if (e.button === 0 && state.mode === 'celebrate') { if (celebrate.t > 0.8) endCelebration(); return; }   // 点一下跳过
+  if (e.button !== 0 || state.mode !== 'playing') return;
+  lockPointer();
+  trySqueeze();
+});
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement === stage && state.mode === 'playing') player.a += e.movementX * T.mouseSens;
+});
+
+/* ───────────────────────── 触屏：左半屏拖动 = 摇杆走路；右半屏拖动 = 转头，轻点 = 挤；右下角按钮按住 = 吸 ───────────────────────── */
+const touch = { used: false, move: null, look: null, mx: 0, my: 0, suck: false, suckId: null };
+const SUCK_BTN = { x: W - 260, y: H - 78, r: 46 };
+const toCanvas = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+stage.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') return;
+  if (state.mode === 'celebrate') { if (celebrate.t > 0.8) endCelebration(); return; }
+  if (state.mode !== 'playing') return;
+  e.preventDefault(); touch.used = true;
+  const p = toCanvas(e);
+  if (canSuck() && Math.hypot(p.x - SUCK_BTN.x, p.y - SUCK_BTN.y) < SUCK_BTN.r + 12) { touch.suck = true; touch.suckId = e.pointerId; }
+  else if (p.x < W / 2 && !touch.move) touch.move = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
+  else if (!touch.look) touch.look = { id: e.pointerId, x: p.x, t: performance.now(), moved: 0 };
+});
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') return;
+  const p = toCanvas(e);
+  if (touch.move && e.pointerId === touch.move.id) {
+    touch.move.x = p.x; touch.move.y = p.y;
+    touch.mx = clamp((p.x - touch.move.ox) / 70, -1, 1); touch.my = clamp((p.y - touch.move.oy) / 70, -1, 1);
+  } else if (touch.look && e.pointerId === touch.look.id) {
+    const dx = p.x - touch.look.x; touch.look.x = p.x; touch.look.moved += Math.abs(dx);
+    if (state.mode === 'playing') player.a += dx * 0.006;
+  }
+});
+function touchEnd(e) {
+  if (e.pointerType === 'mouse') return;
+  if (touch.move && e.pointerId === touch.move.id) { touch.move = null; touch.mx = touch.my = 0; }
+  else if (touch.look && e.pointerId === touch.look.id) {
+    if (touch.look.moved < 14 && performance.now() - touch.look.t < 320) trySqueeze();   // 没怎么拖、很快抬起 = 点一下
+    touch.look = null;
+  } else if (e.pointerId === touch.suckId) { touch.suck = false; touch.suckId = null; }
+}
+addEventListener('pointerup', touchEnd); addEventListener('pointercancel', touchEnd);
+
+/* ───────────────────────── 移动与碰撞 ───────────────────────── */
+const blocked = (x, y, r) => isWall(x - r, y - r) || isWall(x + r, y - r) || isWall(x - r, y + r) || isWall(x + r, y + r);
+function moveEntity(e, dx, dy, r) {
+  if (!blocked(e.x + dx, e.y, r)) e.x += dx;
+  if (!blocked(e.x, e.y + dy, r)) e.y += dy;
+}
+
+function updatePlayer(dt) {
+  const turn = ((keys.ArrowRight || keys.KeyE) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyQ) ? 1 : 0);
+  player.a += turn * T.turnSpeed * dt;
+  const f = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - touch.my;   // 触屏摇杆往上推 = 往前走
+  const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.mx;
+  let tvx = 0, tvy = 0;                                         // 目标速度 → 平滑逼近，起步和刹车都有一点惯性
+  if (f || s) {
+    const len = Math.max(1, Math.hypot(f, s)), cos = Math.cos(player.a), sin = Math.sin(player.a);   // 摇杆只推一点就慢慢走
+    tvx = (cos * f - sin * s) / len * T.playerSpeed; tvy = (sin * f + cos * s) / len * T.playerSpeed;
+  }
+  const k = 1 - Math.exp(-T.accel * dt);
+  player.vx += (tvx - player.vx) * k; player.vy += (tvy - player.vy) * k;
+  player.speed = Math.hypot(player.vx, player.vy);
+  player.moving = player.speed > 0.3;
+  if (player.speed > 0.01) moveEntity(player, player.vx * dt, player.vy * dt, 0.22);
+  for (const o of level.decor) {                                // 不能站进长椅、盆栽这些摆设里
+    const dd = dist(player, o), min = 0.2 + o.w * 0.35;
+    if (dd < min && dd > 1e-4) moveEntity(player, (player.x - o.x) / dd * (min - dd), (player.y - o.y) / dd * (min - dd), 0.22);
+  }
+  const d = dist(player, partner);                              // 不能穿过搭档
+  if (d < T.minDist && d > 1e-4) {
+    const push = T.minDist - d;
+    moveEntity(player, (player.x - partner.x) / d * push, (player.y - partner.y) / d * push, 0.22);
+  }
+}
+
+/* ───────────────────────── 搭档：沿着玩家走过的路跟随 ───────────────────────── */
+function updatePartner(dt) {
+  if (dist(partner, player) <= T.followDist) {
+    trail.length = 0; lastCrumb = { x: player.x, y: player.y }; partner.stuck = 0;
+    return;
+  }
+  if (dist(player, lastCrumb) > 0.35) {
+    trail.push({ x: player.x, y: player.y }); lastCrumb = { x: player.x, y: player.y };
+    if (trail.length > 300) trail.shift();
+  }
+  const target = trail[0] || player;
+  const dx = target.x - partner.x, dy = target.y - partner.y, dd = Math.hypot(dx, dy);
+  if (dd < 0.2 && trail.length) { trail.shift(); return; }
+  if (dd < 1e-4) return;
+  const step = Math.min(dd, T.partnerSpeed * dt), bx = partner.x, by = partner.y;
+  moveEntity(partner, dx / dd * step, dy / dd * step, 0.2);
+  partner.stuck = Math.hypot(partner.x - bx, partner.y - by) < step * 0.3 ? partner.stuck + dt : 0;
+  if (partner.stuck > 0.8 && trail.length) {                    // 卡在墙角：直接站到下一个路点上
+    partner.x = trail[0].x; partner.y = trail[0].y; trail.shift(); partner.stuck = 0;
+  }
+}
+
+/* ───────────────────────── 路人：巡逻、抬头、扫视、听到声音过来查看 ───────────────────────── */
+function spawnWatcher(def) {
+  const p0 = def.route ? def.route[0] : def;
+  const w = {
+    def, kind: def.kind, behavior: def.behavior || 'patrol', route: def.route || null, i: def.route && def.route.length > 1 ? 1 : 0,
+    x: p0.x, y: p0.y, a: def.look || 0, targetA: def.look || 0, pause: 0, seeing: false, awake: true, moving: false, dead: false,
+    mode: 'patrol', crumbs: [], path: [], goal: null, timer: 0, stuck: 0, spin: 0,          // 听到声音后的查看流程
+    phase: 'down', clock: 0, downFor: 0, upFor: 0,                                // glance：低头 → 预警 → 抬头
+    fov: 1, range: 1, speed: 1,
+  };
+  if (w.behavior === 'glance') { w.awake = false; w.downFor = 3 + Math.random() * 3; }
+  if (w.route && w.route.length > 1) { const n = w.route[1]; w.a = w.targetA = Math.atan2(n.y - w.y, n.x - w.x); }
+  return w;
+}
+function lineOfSight(x0, y0, x1, y1) {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.08);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    if (isWall(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false;
+  }
+  return true;
+}
+function sees(w, t) {
+  const dx = t.x - w.x, dy = t.y - w.y, d = Math.hypot(dx, dy);
+  if (d > w.range) return false;
+  if (d < 0.6) return true;
+  if (Math.abs(wrapAngle(Math.atan2(dy, dx) - w.a)) > w.fov / 2) return false;
+  return lineOfSight(w.x, w.y, t.x, t.y);
+}
+function walkTo(w, tx, ty, dt, collide) {                       // 朝一个点走一步；返回还剩多远（到了返回 0）
+  const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
+  if (d < 0.06) return 0;
+  w.targetA = Math.atan2(dy, dx); w.moving = true;
+  const st = Math.min(d, w.speed * dt), bx = w.x, by = w.y;
+  if (collide) moveEntity(w, dx / d * st, dy / d * st, 0.2); else { w.x += dx / d * st; w.y += dy / d * st; }
+  w.stuck = Math.hypot(w.x - bx, w.y - by) < st * 0.3 ? w.stuck + dt : 0;
+  return d;
+}
+function patrolStep(w, dt) {
+  if (!w.route || w.route.length < 2) return;
+  const wp = w.route[w.i];
+  if (w.pause > 0) {
+    w.pause -= dt;
+    if (wp.look != null) w.targetA = wp.look;
+    else if (!(w.def.once && w.i === w.route.length - 1)) { const nx = w.route[(w.i + 1) % w.route.length]; w.targetA = Math.atan2(nx.y - w.y, nx.x - w.x); }
+    if (w.pause <= 0) {
+      w.pause = 0;
+      if (w.def.once && w.i === w.route.length - 1) w.dead = true;   // 下车的人走到头就离场
+      else w.i = (w.i + 1) % w.route.length;
+    }
+  } else if (walkTo(w, wp.x, wp.y, dt, false) === 0) w.pause = wp.pause != null ? wp.pause : 0.4;
+}
+function updateWatcher(w, dt) {
+  w.fov = (w.def.fov || 70) * T.fovMul * Math.PI / 180; w.range = (w.def.range || 7) * T.rangeMul; w.speed = (w.def.speed || 1.3) * T.speedMul;
+  w.moving = false;
+  if (w.behavior === 'sweep') {
+    w.a = w.def.look + Math.sin(state.time * w.def.sweepSpeed) * w.def.sweepAmp;
+  } else if (w.behavior === 'glance') {
+    w.clock += dt;
+    if (w.phase === 'down' && w.clock > w.downFor) { w.phase = 'warn'; w.clock = 0; }
+    else if (w.phase === 'warn' && w.clock > 0.8) { w.phase = 'up'; w.clock = 0; w.upFor = 2.2; }
+    else if (w.phase === 'up' && w.clock > w.upFor) { w.phase = 'down'; w.clock = 0; w.downFor = 4.5 + Math.random() * 3; }
+    w.awake = w.phase === 'up';
+  } else if (w.mode === 'investigate') {                        // 朝声音的位置走过去，沿路留下面包屑
+    w.timer += dt;
+    const last = w.crumbs[w.crumbs.length - 1];
+    if (Math.hypot(w.x - last.x, w.y - last.y) > 0.3) w.crumbs.push({ x: w.x, y: w.y });
+    const node = w.path[0];                                     // 沿着找好的路一格一格走，会绕开墙
+    if (!node || dist(w, w.goal) < 1.5 || w.timer > 14) { w.mode = 'look'; w.timer = 0; w.spin = w.a; }
+    else if (walkTo(w, node.x, node.y, dt, false) < 0.12) w.path.shift();
+  } else if (w.mode === 'look') {                               // 到了以后左右张望一会儿
+    w.timer += dt; w.targetA = w.spin + Math.sin(w.timer * 2.2);
+    if (w.timer > 2.4) w.mode = 'return';
+  } else if (w.mode === 'return') {                             // 沿面包屑原路走回巡逻路线
+    const c = w.crumbs[w.crumbs.length - 1];
+    if (!c) w.mode = 'patrol'; else if (walkTo(w, c.x, c.y, dt, false) < 0.1) w.crumbs.pop();
+  } else patrolStep(w, dt);
+  if (w.behavior !== 'sweep') { const maxTurn = 3.5 * dt; w.a += clamp(wrapAngle(w.targetA - w.a), -maxTurn, maxTurn); }
+  w.seeing = w.awake && (sees(w, player) || sees(w, partner));
+}
+function findPath(x0, y0, x1, y1) {                             // 在方格地图上找一条绕开墙的路（广度优先）
+  const sx = Math.floor(x0), sy = Math.floor(y0), tx = Math.floor(x1), ty = Math.floor(y1);
+  const key = (x, y) => y * MAP_W + x, prev = new Map([[key(sx, sy), -1]]), queue = [[sx, sy]];
+  for (let q = 0; q < queue.length; q++) {
+    const [cx, cy] = queue[q];
+    if (cx === tx && cy === ty) break;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy;
+      if (isWall(nx + 0.5, ny + 0.5) || prev.has(key(nx, ny))) continue;
+      prev.set(key(nx, ny), key(cx, cy)); queue.push([nx, ny]);
+    }
+  }
+  const path = []; let k = key(tx, ty);
+  if (!prev.has(k)) return path;
+  while (k !== -1) { path.unshift({ x: k % MAP_W + 0.5, y: Math.floor(k / MAP_W) + 0.5 }); k = prev.get(k); }
+  return path;
+}
+function hear(w) {                                              // 声音过线时，范围内的路人各自反应
+  if (w.behavior === 'sweep' || w.def.once) return;
+  if (w.behavior === 'glance') { w.phase = 'up'; w.clock = 0; w.upFor = 3.4; w.awake = true; return; }
+  if (w.mode === 'patrol') w.crumbs = [{ x: w.x, y: w.y }];
+  w.mode = 'investigate'; w.goal = { x: partner.x, y: partner.y }; w.timer = 0; w.stuck = 0;
+  w.path = findPath(w.x, w.y, partner.x, partner.y);
+}
+
+/* ───────────────────────── 规则：瞄准、挤、怀疑度、声音、输赢 ───────────────────────── */
+function project(x, y) {                                        // 世界坐标 → 相机坐标
+  const rx = x - player.x, ry = y - player.y;
+  const cos = Math.cos(player.a), sin = Math.sin(player.a);
+  return { side: (-sin * rx + cos * ry) / PLANE, depth: cos * rx + sin * ry };
+}
+function aimInfo() {
+  const d = dist(player, partner), pr = project(partner.x, partner.y);
+  if (pr.depth <= 0.1) return { ready: false, dist: d };
+  const off = pr.side / pr.depth;                               // 搭档中心相对准星的偏移（-1..1 为屏幕两侧）
+  const halfW = (PARTNER_W / 2) / PLANE / pr.depth;
+  return { ready: d < T.reach && Math.abs(off) < halfW, side: off > 0 ? 'L' : 'R', dist: d, onBody: Math.abs(off) < halfW };
+}
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.style.opacity = 1; state.toastT = 1.6; }
+
+function trySqueeze() {
+  if (state.mode !== 'playing') return false;
+  const aim = aimInfo();
+  if (!aim.ready) { toast(aim.dist < T.reach ? '把准星对准搭档' : '先走到搭档面前'); return false; }
+  const B = BUILDS[look.build], side = aim.side, r = state.reserve[side];
+  if (state.lastSide && state.lastSide !== side && state.time - state.lastSqueeze <= T.comboWindow) state.combo = Math.min(T.comboMax, state.combo + 1);
+  else state.combo = 0;
+  const gain = T.baseYield * B.yieldMul * r * (1 + state.combo * T.comboStep);
+  state.reserve[side] = r * 0.5;
+  state.milk = Math.min(level.goal, state.milk + gain);
+  state.noise = Math.min(100, state.noise + T.noisePerSqueeze * B.noiseMul * (0.6 + 0.4 * r));
+  state.peakNoise = Math.max(state.peakNoise, state.noise);
+  state.lastSide = side; state.lastSqueeze = state.time;
+  hands.sq[side] = 0.18;
+  view.kick = 5 + r * 4;                                        // 存量越满，这一下越"实"
+  voice(side, r);                                               // 搭档的声音：越接近红线音调越高
+  floaters.push({ side, text: '+' + gain.toFixed(0), t: 0, weak: r < 0.4 });
+  spawnDoodles(side);
+  if (state.milk >= level.goal) finish(true);
+  return true;
+}
+
+// 嘴吸：贴近后按住右键或 F。持续出奶、比手挤快，但镜头凑上去看不到周围，声音涨得快，抬头也比松手慢
+function updateSuck(dt) {
+  const aim = aimInfo(), want = (rmb || keys.KeyF || touch.suck) && canSuck() && aim.ready;
+  if (!want && state.sucking) state.lastSqueeze = state.time + 0.3;        // 抬头比松手慢 0.3 秒
+  state.sucking = want;
+  state.suck = clamp(state.suck + (want ? 1 : -1) * dt * 4, 0, 1);
+  if (!want) return;
+  const B = BUILDS[look.build], side = aim.side, r = state.reserve[side];
+  state.reserve[side] = Math.max(0.25, r - 0.45 * dt);
+  const rate = T.suckFlow * B.yieldMul * (0.5 + 0.5 * r);
+  state.milk = Math.min(level.goal, state.milk + rate * dt);
+  state.noise = Math.min(100, state.noise + T.suckNoise * B.noiseMul * dt);
+  state.peakNoise = Math.max(state.peakNoise, state.noise);
+  state.lastSqueeze = Math.max(state.lastSqueeze, state.time); state.lastSide = side;
+  state.suckTick -= dt;
+  if (state.suckTick <= 0) { state.suckTick = 0.26; voice(side, 0.6); spawnDoodles(side, 3); floaters.push({ side, text: '+' + (rate * 0.26).toFixed(0), t: 0, weak: false }); }
+  if (state.milk >= level.goal) finish(true);
+}
+
+function arriveAtStation() {                                    // 到站：安静下来，坐着的人抬头，有人上下车
+  toast('到站了：安静下来，有人上下车'); blip(660, 0.18, 'sine', 0.07); setTimeout(() => blip(520, 0.25, 'sine', 0.07), 180);
+  for (const w of watchers) if (w.behavior === 'glance') { w.phase = 'up'; w.clock = 0; w.upFor = 3.2; w.awake = true; }
+  const st = level.station;
+  st.boards.forEach((route, i) => watchers.push(spawnWatcher({ kind: st.kinds[Math.floor(Math.random() * st.kinds.length)], fov: 70, range: 6, speed: 1.4 + i * 0.15, route, once: true })));
+}
+function raiseAlarm() {                                         // 声音过了红线
+  state.alarms++;
+  toast('声音太大，有人听到了');
+  blip(240, 0.3, 'sawtooth', 0.05);
+  for (const w of watchers) if (dist(w, partner) < T.hearRange) hear(w);
+}
+
+function updateRules(dt) {
+  const B = BUILDS[look.build];
+  for (const s of ['L', 'R']) state.reserve[s] = Math.min(1, state.reserve[s] + T.reserveRegen * B.regenMul * dt);
+  state.noise = Math.max(0, state.noise - T.noiseDecay * dt);
+  if (state.noise >= noiseLimit() && state.time >= state.deafUntil) { state.deafUntil = state.time + 4; raiseAlarm(); }
+  const wasSeen = state.seen;
+  state.seen = watchers.some(w => w.seeing);
+  if (state.seen && !wasSeen) blip(170, 0.22, 'square', 0.05);  // 被看到的一瞬间给一声低音提示
+  state.active = state.time - state.lastSqueeze < T.activeLinger;
+  state.handsUp = hands.raise > 0.5;
+  if (state.seen && state.active) state.sus += T.susUp * dt;
+  else if (state.seen && state.handsUp) state.sus += T.susReady * dt;   // 手抬着被看到也可疑，只是涨得慢
+  else state.sus -= T.susDown * dt;
+  state.sus = clamp(state.sus, 0, 100);
+  state.peakSus = Math.max(state.peakSus, state.sus);
+  if (state.time - state.lastSqueeze > T.comboWindow) state.combo = 0;
+  if (level.bus) {                                              // 公交到站：下车的人穿过广场
+    state.busClock += dt;
+    if (state.busClock >= level.bus.every) {
+      state.busClock = 0; watchers.push(spawnWatcher({ ...level.bus, once: true }));
+      toast('公交到站，有人下车'); blip(520, 0.12, 'square', 0.04);
+    }
+  }
+  if (level.station) {                                          // 地铁：行驶 → 到站 → 行驶
+    const st = level.station; state.stationClock += dt;
+    if (!state.stopped && state.stationClock >= st.every) { state.stopped = true; state.stationClock = 0; arriveAtStation(); }
+    else if (state.stopped && state.stationClock >= st.stop) { state.stopped = false; state.stationClock = 0; toast('车开了，又吵起来'); blip(140, 0.4, 'sawtooth', 0.04); }
+    state.doorOpen = clamp(state.doorOpen + (state.stopped ? 1 : -1) * dt * 1.6, 0, 1);
+  }
+  if (state.sus >= 100) finish(false);
+}
+
+function update(dt) {
+  if (state.mode !== 'playing') return;
+  state.time += dt;
+  updatePlayer(dt);
+  updatePartner(dt);
+  for (const w of watchers) updateWatcher(w, dt);
+  if (watchers.some(w => w.dead)) watchers = watchers.filter(w => !w.dead);
+  updateSuck(dt);
+  if (state.mode === 'playing') updateRules(dt);
+  // 手：对准且够近就抬起；准星对着的那只手会先往上凑一点
+  const aim = aimInfo();
+  hands.raise = clamp(hands.raise + (aim.ready ? 1 : -1) * dt * 5, 0, 1);
+  hands.sq.L = Math.max(0, hands.sq.L - dt); hands.sq.R = Math.max(0, hands.sq.R - dt);
+  for (const s of ['L', 'R']) hands.lean[s] += ((aim.ready && aim.side === s ? 1 : 0) - hands.lean[s]) * (1 - Math.exp(-14 * dt));
+  // 镜头：走路上下晃，挤的时候往下顿一下
+  const walk = clamp(player.speed / T.playerSpeed, 0, 1);
+  hands.bob += dt * 9 * walk;
+  view.bob = Math.sin(hands.bob * 2) * 3.5 * walk;
+  if (level.station && !state.stopped) view.bob += Math.sin(state.time * 31) * 0.9;   // 行驶时车厢轻微抖动
+  view.kick *= Math.exp(-18 * dt);
+  for (const f of floaters) f.t += dt;
+  floaters = floaters.filter(f => f.t < 0.7);
+  for (const d of doodles) d.t += dt;
+  doodles = doodles.filter(d => d.t < d.life);
+  if (state.toastT > 0) { state.toastT -= dt; if (state.toastT <= 0) $('toast').style.opacity = 0; }
+}
+
+/* ───────────────────────── 贴图：钴蓝粗线稿 + 白色填充 + 条纹（全部用代码画） ───────────────────────── */
+function makeTex(w, h, draw, sc = 2) {
+  const c = document.createElement('canvas'); c.width = w * sc; c.height = h * sc;
+  const g = c.getContext('2d'); g.scale(sc, sc); g.lineJoin = 'round'; g.lineCap = 'round'; draw(g);
+  return c;
+}
+function rrect(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+const strokePath = (g, d) => g.stroke(new Path2D(d));
+const fillStroke = (g, d) => { const p = new Path2D(d); g.fill(p); g.stroke(p); };
+const dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
+
+// 搭档：全身像，按体型参数 + 换装选项画出来。左右目标点在贴图的 (150 ± sw×0.4, 158)。
+// 表情：idle 平时 / blink 眨眼 / react 被挤 / nervous 有人在看 / happy 过关
+const HAIR = {
+  crop: 'M120 42 C116 10 150 3 172 9 C186 13 186 32 180 44 C176 32 170 27 160 27 C146 27 136 23 128 29 C124 33 122 38 120 42 Z',
+  part: 'M119 48 C112 10 150 2 174 9 C190 15 186 38 181 48 C178 36 174 30 166 28 C154 40 136 42 126 32 C122 38 120 44 119 48 Z',
+  buzz: 'M121 38 C120 14 150 8 168 12 C182 15 181 30 179 40 C174 26 164 20 150 20 C136 20 126 26 121 38 Z',
+  curly: 'M118 46 C108 40 110 26 119 23 C116 10 130 4 139 10 C145 1 159 1 164 9 C174 3 187 11 182 24 C191 29 189 42 182 46 C178 34 170 28 160 29 C148 29 136 27 128 31 C123 35 120 40 118 46 Z',
+  long: 'M120 42 C116 10 150 3 172 9 C186 13 186 32 180 44 C176 32 170 27 160 27 C146 27 136 23 128 29 C124 33 122 38 120 42 Z',
+};
+function drawPartner(g, lk, expr) {
+  const b = BUILDS[lk.build], cx = 150, { sw, ww, arm, pec, belly, neck } = b, hasBeard = lk.beard === 'beard';
+  const mirror = fn => { for (const sx of [1, -1]) { g.save(); g.translate(cx, 0); g.scale(sx, 1); g.translate(-cx, 0); fn(); g.restore(); } };
+  g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = '#fff';
+  mirror(() => {                                                                                            // 腿、鞋
+    g.fillStyle = '#fff';
+    fillStroke(g, `M${cx - ww} 370 C${cx - ww - 2} 400 ${cx - ww + 4} 422 ${cx - ww + 6} 442 L${cx - ww + 8} 460 L${cx - 10} 460 C${cx - 10} 430 ${cx - 6} 400 ${cx - 8} 370 Z`);
+    g.lineWidth = 3.5; g.globalAlpha = 0.6; strokePath(g, `M${cx - ww + 12} 414 q${(ww - 24) / 2} 5 ${ww - 24} 0`); g.globalAlpha = 1;
+    if (lk.acc === 'socks') strokePath(g, `M${cx - ww + 7} 436 L${cx - 10} 436 M${cx - ww + 8} 445 L${cx - 10} 445`);
+    g.lineWidth = 6; g.fillStyle = BLUE; rrect(g, cx - ww - 2, 454, ww - 2, 22, 10); g.fill(); g.stroke();
+  });
+  const whiteShorts = lk.shorts === 'white', trim = whiteShorts ? BLUE : '#fff';                            // 短裤
+  g.fillStyle = whiteShorts ? '#fff' : BLUE;
+  fillStroke(g, `M${cx - ww} 286 L${cx + ww} 286 L${cx + ww + 6} 374 L${cx + 8} 374 L${cx} 338 L${cx - 8} 374 L${cx - ww - 6} 374 Z`);
+  g.strokeStyle = trim; g.lineWidth = 3;
+  strokePath(g, `M${cx - ww + 5} 300 L${cx + ww - 5} 300 M${cx - 4} 307 L${cx - 7} 323 M${cx + 4} 307 L${cx + 7} 323`);
+  if (lk.shorts === 'stripe') mirror(() => strokePath(g, `M${cx - ww + 6} 306 L${cx - ww + 1} 370`));
+  if (lk.shorts === 'bands') strokePath(g, `M${cx - ww - 2} 330 L${cx - 10} 330 M${cx + 10} 330 L${cx + ww + 2} 330 M${cx - ww - 4} 352 L${cx - 9} 352 M${cx + 9} 352 L${cx + ww + 4} 352`);
+  if (lk.shorts === 'dots') { g.fillStyle = '#fff'; for (const [dx, dy] of [[-0.6, 322], [-0.25, 350], [0.3, 322], [0.65, 350], [-0.75, 358], [0.8, 330]]) dot(g, cx + dx * ww, dy, 3.5); }
+  g.strokeStyle = BLUE; g.lineWidth = 6;
+  mirror(() => {                                                                                            // 手臂（在躯干后面）
+    const xo = cx - sw - arm * 0.45 + 2, xi = xo + arm * 1.35 + 8, hw = arm * 0.9;
+    g.fillStyle = '#fff';
+    fillStroke(g, `M${cx - sw + 8} 112 C${xo - 4} 124 ${xo - 6} 150 ${xo} 178 C${xo - 4} 200 ${xo - 2} 232 ${xo + 6} 258 C${xo + 6} 270 ${xo + 4} 284 ${xo + 10} 296 C${xo + 16} 306 ${xo + hw + 8} 306 ${xo + hw + 10} 294 C${xo + hw + 14} 282 ${xo + hw + 10} 270 ${xo + hw + 12} 258 C${xi + 2} 232 ${xi + 4} 200 ${xi} 176 L${cx - sw + 30} 150 Z`);
+    g.lineWidth = 3.5; strokePath(g, `M${xo + 5} 204 q${arm * 0.3} 5 ${arm * 0.6} 0 M${xo + hw * 0.5 + 6} 294 l0 -8 M${xo + hw * 0.5 + 14} 296 l0 -9`);
+    if (lk.acc === 'wristband') { g.lineWidth = 9; strokePath(g, `M${xo + 8} 262 L${xo + hw + 10} 262`); }
+    g.lineWidth = 6;
+  });
+  g.fillStyle = BLUE;
+  if (lk.hair === 'long') fillStroke(g, 'M118 40 C106 70 108 100 118 112 L182 112 C192 100 194 70 182 40 Z');       // 长发披在脖子后面
+  g.fillStyle = '#fff';
+  fillStroke(g, `M${cx - neck} 74 L${cx - neck - 3} 100 L${cx + neck + 3} 100 L${cx + neck} 74 Z`);          // 脖子
+  const bx = belly * 16;                                                                                    // 躯干
+  fillStroke(g, `M${cx - neck - 1} 92 C${cx - neck - 18} 98 ${cx - sw + 40} 100 ${cx - sw + 20} 106 C${cx - sw + 6} 110 ${cx - sw} 122 ${cx - sw + 4} 138 L${cx - sw + 28} 158 C${cx - sw + 30 - bx} 205 ${cx - ww - 4 - bx} 250 ${cx - ww} 290 L${cx + ww} 290 C${cx + ww + 4 + bx} 250 ${cx + sw - 30 + bx} 205 ${cx + sw - 28} 158 L${cx + sw - 4} 138 C${cx + sw} 122 ${cx + sw - 6} 110 ${cx + sw - 20} 106 C${cx + sw - 40} 100 ${cx + neck + 18} 98 ${cx + neck + 1} 92 Z`);
+  g.lineWidth = 4;                                                                                          // 锁骨、胸线
+  mirror(() => {
+    strokePath(g, `M${cx - sw * 0.47} 110 C${cx - 28} 116 ${cx - 14} 114 ${cx - 4} 110`);
+    strokePath(g, `M${cx - sw + 34} 150 C${cx - sw + 44} ${172 + 10 * pec} ${cx - 22} ${174 + 10 * pec} ${cx - 4} ${166 + 4 * pec}`);
+  });
+  strokePath(g, `M${cx} 120 L${cx} ${164 + 4 * pec}`);
+  if (lk.acc === 'chain') { g.lineWidth = 3; strokePath(g, `M${cx - neck - 2} 96 Q${cx} 128 ${cx + neck + 2} 96`); g.fillStyle = BLUE; dot(g, cx, 113, 4); g.fillStyle = '#fff'; g.lineWidth = 4; }
+  if (belly) {                                                                                              // 肚子、胸毛
+    g.lineWidth = 3; strokePath(g, `M${cx - 12} 132 q3 -5 6 0 M${cx + 4} 136 q3 -5 6 0 M${cx - 4} 146 q3 -5 6 0 M${cx - 16} 144 q3 -5 6 0 M${cx + 12} 148 q3 -5 6 0`);
+    g.lineWidth = 4; g.globalAlpha = 0.5; strokePath(g, `M${cx - ww + 14} 230 C${cx - 34} 264 ${cx + 34} 264 ${cx + ww - 14} 230 M${cx - 4} 246 q4 4 8 0`); g.globalAlpha = 1;
+  } else {                                                                                                  // 腹肌、人鱼线
+    g.globalAlpha = 0.5;
+    strokePath(g, `M${cx} 178 L${cx} 282 M${cx - 20} 204 L${cx + 20} 204 M${cx - 18} 232 L${cx + 18} 232 M${cx - 16} 260 L${cx + 16} 260`);
+    mirror(() => strokePath(g, `M${cx - ww + 4} 262 C${cx - ww + 12} 276 ${cx - 28} 284 ${cx - 16} 288`));
+    g.globalAlpha = 1;
+  }
+  g.lineWidth = 6; g.fillStyle = '#fff';
+  fillStroke(g, 'M123 42 C113 40 113 58 124 58 Z'); fillStroke(g, 'M177 42 C187 40 187 58 176 58 Z');        // 耳朵
+  fillStroke(g, 'M122 36 C122 10 178 10 178 36 L178 50 C178 70 164 82 150 82 C136 82 122 70 122 50 Z');      // 脸
+  g.fillStyle = BLUE;
+  if (HAIR[lk.hair]) fillStroke(g, HAIR[lk.hair]);                                                          // 头发（光头就不画）
+  if (hasBeard) fillStroke(g, 'M122 50 C122 76 136 90 150 90 C164 90 178 76 178 50 C174 61 166 63 160 62 C154 60 146 60 140 62 C134 63 126 61 122 50 Z');
+  if (lk.acc === 'headband') { g.fillStyle = CORAL; fillStroke(g, 'M120 25 L180 25 L180 35 L120 35 Z'); }
+  if (lk.acc === 'cap') { g.fillStyle = BLUE; fillStroke(g, 'M119 34 C116 4 184 4 181 34 Z'); g.fillStyle = '#fff'; fillStroke(g, 'M116 32 L188 32 C196 33 198 41 190 41 L116 40 Z'); }
+  // 五官：眉、眼、鼻用蓝线；嘴在有络腮胡时改用白线
+  g.lineWidth = 3.5; g.fillStyle = BLUE; g.strokeStyle = BLUE;
+  const mouth = (d, open) => { g.save(); g.strokeStyle = hasBeard ? '#fff' : BLUE; if (open) { g.fillStyle = '#fff'; g.fill(new Path2D(d)); } strokePath(g, d); g.restore(); };
+  strokePath(g, 'M150 48 L147 59 L152 60');
+  if (lk.beard === 'mustache') fillStroke(g, 'M137 64 C143 59 148 61 150 63 C152 61 157 59 163 64 C157 67 152 66 150 65 C148 66 143 67 137 64 Z');
+  const my = lk.beard === 'mustache' ? 4 : 0;                                                               // 有小胡子时嘴往下挪一点
+  g.save(); g.translate(0, 0);
+  if (expr === 'react') {                                                                                   // 眯眼、张嘴、脸红
+    strokePath(g, 'M131 39 L143 42 M169 39 L157 42 M133 46 L142 49 L133 52 M167 46 L158 49 L167 52');
+    mouth(`M145 ${70 + my} a5 6.5 0 1 0 10 0 a5 6.5 0 1 0 -10 0`, true);
+    g.strokeStyle = CORAL; strokePath(g, 'M125 60 l4 -6 M130 62 l4 -6 M135 63 l4 -6 M161 63 l4 -6 M166 62 l4 -6 M171 60 l4 -6');
+  } else if (expr === 'nervous') {                                                                          // 眼睛往旁边瞟、嘴抖、冒汗
+    strokePath(g, 'M131 38 L143 42 M169 38 L157 42');
+    dot(g, 134, 48, 3); dot(g, 158, 48, 3);
+    mouth(`M139 ${70 + my} q3.5 -4 7 0 q3.5 4 7 0 q3.5 -4 7 0`);
+    g.fillStyle = '#fff'; fillStroke(g, 'M194 18 C200 27 200 35 194 35 C188 35 188 27 194 18 Z');
+  } else if (expr === 'happy') {                                                                            // 眼睛笑成弯月、咧嘴
+    strokePath(g, 'M131 39 L143 38 M157 38 L169 39 M133 51 Q138 43 143 51 M157 51 Q162 43 167 51');
+    mouth(`M139 ${66 + my} Q150 ${82 + my} 161 ${66 + my} Z`, true);
+    g.strokeStyle = CORAL; strokePath(g, 'M126 60 l4 -5 M131 62 l4 -5 M165 62 l4 -5 M170 60 l4 -5');
+  } else {
+    strokePath(g, 'M131 41 L143 39 M157 39 L169 41');
+    if (expr === 'blink') strokePath(g, 'M133 48 Q138 51 143 48 M157 48 Q162 51 167 48');
+    else { g.beginPath(); g.ellipse(138, 48, 2.8, 3.4, 0, 0, 6.2832); g.fill(); g.beginPath(); g.ellipse(162, 48, 2.8, 3.4, 0, 0, 6.2832); g.fill(); }
+    mouth(`M141 ${68 + my} Q150 ${74 + my} 160 ${67 + my}`);
+  }
+  g.restore();
+}
+const EXPRS = ['idle', 'blink', 'react', 'nervous', 'happy'];
+let texPartner = {};
+function rebuildPartner() { for (const e of EXPRS) texPartner[e] = makeTex(300, 480, g => drawPartner(g, look, e)); }
+
+// 路人：同一个身体模板换帽子、发型、上衣、下装、包。mode: front 正面 / back 背面 / alert 看到你了
+const KINDS = {
+  bucket:    { tag: '路人',   hat: 'bucket', top: 'stripe',   bottom: 'pants',  bag: 'cross',    w: 0.38, h: 0.9 },
+  cap:       { tag: '学生',   hat: 'cap',    top: 'plain',    bottom: 'shorts', bag: 'backpack', w: 0.38, h: 0.9 },
+  bob:       { tag: '顾客',   hair: 'bob',   top: 'stripe',   bottom: 'skirt',  bag: 'tote',     w: 0.4,  h: 0.9 },
+  librarian: { tag: '管理员', hair: 'bun',   top: 'cardigan', bottom: 'skirt',  bag: 'books',    w: 0.4,  h: 0.9 },
+  guard:     { tag: '保安',   hat: 'guard',  top: 'uniform',  bottom: 'pants',  bag: 'none',     w: 0.38, h: 0.92 },
+  gym:       { tag: '健身的', hair: 'short', top: 'tank',     bottom: 'shorts', bag: 'towel',    w: 0.38, h: 0.9, headband: true },
+  coach:     { tag: '教练',   hat: 'cap',    top: 'plain',    bottom: 'pants',  bag: 'whistle',  w: 0.38, h: 0.9 },
+  reader:    { tag: '读者', w: 0.8, h: 0.64 },
+  camera:    { w: 0.3, h: 0.96 },
+  sitter:    { tag: '乘客', w: 0.5, h: 0.62 },
+};
+function drawPerson(g, k, mode, step = 0) {                     // step：0 站着 / 1、2 走路的两帧
+  if (mode === 'side') return drawPersonSide(g, k, step);
+  const back = mode === 'back', alert = mode === 'alert';
+  g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = '#fff';
+  const liftL = step === 1 ? 14 : 0, liftR = step === 2 ? 14 : 0;                                           // 走路：两只脚轮流抬起
+  if (k.bottom === 'skirt') {                                                                               // 长裙：白底蓝条
+    for (const [x, lf] of [[78, liftL], [108, liftR]]) { g.fillStyle = '#fff'; g.beginPath(); g.rect(x, 420, 14, 36 - lf); g.fill(); g.stroke(); }
+    const sk = new Path2D('M66 294 L134 294 L152 428 L48 428 Z');
+    g.fillStyle = '#fff'; g.fill(sk); g.save(); g.clip(sk); g.fillStyle = BLUE; for (let y = 318; y < 430; y += 30) g.fillRect(0, y, 200, 13); g.restore(); g.stroke(sk);
+  } else if (k.bottom === 'shorts') {
+    for (const [x, lf] of [[70, liftL], [104, liftR]]) { g.fillStyle = '#fff'; g.beginPath(); g.rect(x, 350, 26, 106 - lf); g.fill(); g.stroke(); }
+    g.fillStyle = BLUE; fillStroke(g, 'M66 296 L134 296 L138 366 L104 366 L100 340 L96 366 L62 366 Z');
+  } else {
+    g.fillStyle = BLUE;
+    fillStroke(g, `M66 296 L100 296 L100 344 L94 ${456 - liftL} L62 ${456 - liftL} Z`);
+    fillStroke(g, `M100 296 L134 296 L138 ${456 - liftR} L106 ${456 - liftR} L100 344 Z`);
+  }
+  g.fillStyle = '#fff';
+  for (const [x, lf] of [[54, liftL], [104, liftR]]) { rrect(g, x, 452 - lf, 42, 20, 9); g.fill(); g.stroke(); }           // 鞋
+  for (const [sx, dy] of [[1, step === 2 ? -10 : 0], [-1, step === 1 ? -10 : 0]]) {                                        // 前臂和手，跟着步子摆
+    g.save(); g.translate(100, dy); g.scale(sx, 1); g.translate(-100, 0);
+    fillStroke(g, 'M30 190 L26 258 C24 284 50 284 50 258 L52 190 Z'); g.restore();
+  }
+  const tee = new Path2D('M70 120 Q44 124 30 146 L22 198 L50 206 L60 176 L64 300 L136 300 L140 176 L150 206 L178 198 L170 146 Q156 124 130 120 Q100 136 70 120 Z');
+  const solid = k.top === 'plain' || k.top === 'uniform';
+  g.fillStyle = solid ? BLUE : '#fff'; g.fill(tee);
+  g.save(); g.clip(tee);
+  if (k.top === 'stripe') { g.fillStyle = BLUE; for (const y of [150, 188, 226, 264]) g.fillRect(0, y, 200, 17); }
+  if (k.top === 'plain') { g.fillStyle = '#fff'; g.fillRect(0, 168, 200, 14); }
+  g.restore(); g.stroke(tee);
+  if (k.top === 'tank') { g.fillStyle = BLUE; fillStroke(g, 'M80 122 L72 172 L66 300 L134 300 L128 172 L120 122 Q100 140 80 122 Z'); g.fillStyle = '#fff'; }   // 背心：露出肩膀和手臂
+  if (back && k.bag === 'backpack') { g.fillStyle = '#fff'; rrect(g, 62, 132, 76, 104, 16); g.fill(); g.stroke(); g.lineWidth = 3.5; strokePath(g, 'M74 190 L126 190'); g.lineWidth = 6; }
+  if (!back) {
+    if (k.top === 'cardigan') { g.lineWidth = 4; strokePath(g, 'M84 126 L100 168 L116 126 M100 168 L100 298'); g.fillStyle = BLUE; for (const y of [196, 232, 268]) dot(g, 107, y, 3.5); g.lineWidth = 6; }
+    if (k.top === 'uniform') { g.strokeStyle = '#fff'; g.lineWidth = 3.5; strokePath(g, 'M100 140 L100 296 M66 262 L134 262 M52 142 L72 136 M148 142 L128 136'); g.fillStyle = CORAL; dot(g, 122, 176, 6); g.strokeStyle = BLUE; g.lineWidth = 6; }
+    g.fillStyle = '#fff';
+    if (k.bag === 'cross') { g.lineWidth = 4; strokePath(g, 'M76 124 L140 276'); g.lineWidth = 6; rrect(g, 124, 268, 40, 44, 8); g.fill(); g.stroke(); g.lineWidth = 3.5; strokePath(g, 'M126 284 L162 284'); g.lineWidth = 6; }
+    if (k.bag === 'backpack') { g.strokeStyle = k.top === 'plain' ? '#fff' : BLUE; g.lineWidth = 5; strokePath(g, 'M78 124 L74 204 M122 124 L126 204'); g.strokeStyle = BLUE; g.lineWidth = 6; }
+    if (k.bag === 'tote') { g.lineWidth = 4; strokePath(g, 'M150 150 L158 250 M168 150 L174 250'); g.lineWidth = 6; rrect(g, 146, 248, 40, 52, 6); g.fill(); g.stroke(); g.fillStyle = CORAL; dot(g, 166, 274, 8); g.fillStyle = '#fff'; }
+    if (k.bag === 'towel') fillStroke(g, 'M78 120 Q100 138 122 120 L128 176 L112 176 L108 136 L92 136 L88 176 L72 176 Z');
+    if (k.bag === 'whistle') { g.strokeStyle = '#fff'; g.lineWidth = 3; strokePath(g, 'M84 124 L100 176 L116 124'); g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = CORAL; dot(g, 100, 180, 7); g.fillStyle = '#fff'; }
+    if (k.bag === 'books') { for (const [y, c] of [[224, CORAL], [238, '#fff'], [252, SUN]]) { g.fillStyle = c; g.beginPath(); g.rect(72, y, 56, 14); g.fill(); g.stroke(); } g.fillStyle = '#fff'; }
+  }
+  if (k.hair === 'bob') { g.fillStyle = BLUE; fillStroke(g, 'M70 84 C64 40 136 40 130 84 L134 116 L66 116 Z'); }   // 波波头在脸后面
+  g.fillStyle = '#fff'; g.beginPath(); g.rect(88, 98, 24, 26); g.fill(); g.stroke();                         // 脖子
+  g.fillStyle = back ? BLUE : '#fff'; g.beginPath(); g.ellipse(100, 78, 25, 29, 0, 0, Math.PI * 2); g.fill(); g.stroke();   // 头（背面是头发）
+  if (!back) { g.lineWidth = 3.5; strokePath(g, alert ? 'M100 84 L96 94 L101 95 M94 103 L106 103' : 'M100 84 L96 94 L101 95 M92 102 Q100 105 108 101'); g.lineWidth = 6; }
+  if (k.hair === 'bob' && !back) { g.fillStyle = BLUE; fillStroke(g, 'M75 70 C76 44 124 44 125 70 C112 58 88 58 75 70 Z'); }           // 刘海
+  if (k.hair === 'short' && !back) { g.fillStyle = BLUE; fillStroke(g, 'M75 70 C74 42 126 42 125 70 C112 58 88 58 75 70 Z'); }
+  if (k.headband) { g.fillStyle = CORAL; fillStroke(g, back ? 'M75 62 L125 62 L125 71 L75 71 Z' : 'M76 57 L124 57 L124 66 L76 66 Z'); }
+  if (k.hair === 'bun') { g.fillStyle = BLUE; g.beginPath(); g.arc(100, 40, 14, 0, 6.2832); g.fill(); g.stroke(); if (!back) fillStroke(g, 'M75 72 C74 46 126 46 125 72 C112 60 88 60 75 72 Z'); }
+  g.fillStyle = '#fff';
+  if (k.hat === 'bucket') { fillStroke(g, 'M74 68 Q74 30 100 30 Q126 30 126 68 Z'); fillStroke(g, 'M50 72 Q100 54 150 72 Q148 86 100 80 Q52 86 50 72 Z'); }
+  if (k.hat === 'cap') { g.fillStyle = BLUE; fillStroke(g, 'M74 70 Q72 32 100 32 Q128 32 126 70 Z'); g.fillStyle = '#fff'; if (!back) fillStroke(g, 'M70 66 L134 66 Q150 68 146 78 L70 76 Z'); }
+  if (k.hat === 'guard') { g.fillStyle = BLUE; fillStroke(g, 'M68 66 L74 38 L126 38 L132 66 Z'); g.fillStyle = '#fff'; if (!back) { fillStroke(g, 'M66 64 L134 64 L142 76 L58 76 Z'); g.fillStyle = CORAL; dot(g, 100, 51, 6); } }
+  if (!back) {                                                                                              // 挡眼睛的标签
+    g.fillStyle = alert ? RED : BLUE; g.fillRect(58, 70, 84, 23);
+    g.fillStyle = '#fff'; g.font = `900 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(alert ? '看到了' : k.tag, 100, 82);
+  }
+}
+// 侧面（画的是朝右，朝左时镜像）。step: 0 站着 / 1 迈开步 / 2 两腿交错
+function drawPersonSide(g, k, step) {
+  g.strokeStyle = BLUE; g.lineWidth = 6;
+  const stride = step === 1 ? 26 : step === 2 ? 8 : 0, legFill = k.bottom === 'pants' ? BLUE : '#fff';
+  const leg = (dx, lift) => {
+    g.fillStyle = legFill; fillStroke(g, `M86 296 L114 296 L${112 + dx} ${452 - lift} L${86 + dx} ${452 - lift} Z`);
+    g.fillStyle = '#fff'; rrect(g, 82 + dx, 448 - lift, 44, 20, 9); g.fill(); g.stroke();
+  };
+  leg(-stride, step === 2 ? 12 : 0); leg(stride, 0);                                                        // 后腿、前腿
+  if (k.bottom === 'skirt') { const sk = new Path2D('M82 294 L118 294 L132 428 L70 428 Z'); g.fillStyle = '#fff'; g.fill(sk); g.save(); g.clip(sk); g.fillStyle = BLUE; for (let y = 318; y < 430; y += 30) g.fillRect(0, y, 200, 13); g.restore(); g.stroke(sk); }
+  if (k.bottom === 'shorts') { g.fillStyle = BLUE; fillStroke(g, 'M82 296 L118 296 L122 366 L80 366 Z'); }
+  if (k.bag === 'backpack') { g.fillStyle = '#fff'; rrect(g, 50, 132, 36, 104, 14); g.fill(); g.stroke(); }
+  const body = new Path2D('M84 122 Q76 128 76 152 L80 300 L120 300 L126 156 Q126 130 114 122 Z');
+  const solid = k.top === 'plain' || k.top === 'uniform' || k.top === 'tank';
+  g.fillStyle = solid ? BLUE : '#fff'; g.fill(body);
+  g.save(); g.clip(body);
+  if (k.top === 'stripe') { g.fillStyle = BLUE; for (const y of [150, 188, 226, 264]) g.fillRect(0, y, 200, 17); }
+  if (k.top === 'plain') { g.fillStyle = '#fff'; g.fillRect(0, 168, 200, 14); }
+  if (k.top === 'uniform') { g.fillStyle = '#fff'; g.fillRect(0, 258, 200, 8); }
+  g.restore(); g.stroke(body);
+  g.save(); g.translate(100, 136); g.rotate(step === 1 ? -0.5 : step === 2 ? 0.2 : 0);                      // 一只手臂，前后摆
+  g.fillStyle = k.top === 'tank' ? '#fff' : (solid ? BLUE : '#fff'); rrect(g, -13, -6, 26, 78, 12); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; rrect(g, -12, 62, 24, 86, 12); g.fill(); g.stroke();
+  if (k.bag === 'tote') { g.lineWidth = 4; strokePath(g, 'M-6 140 L-10 176 M6 140 L10 176'); g.lineWidth = 6; rrect(g, -20, 172, 40, 50, 6); g.fill(); g.stroke(); }
+  if (k.bag === 'books') { g.fillStyle = CORAL; g.beginPath(); g.rect(-6, 118, 44, 14); g.fill(); g.stroke(); g.fillStyle = SUN; g.beginPath(); g.rect(-4, 132, 40, 12); g.fill(); g.stroke(); }
+  g.restore();
+  g.fillStyle = '#fff';
+  if (k.bag === 'cross') { g.lineWidth = 4; strokePath(g, 'M88 124 L122 272'); g.lineWidth = 6; rrect(g, 104, 266, 40, 44, 8); g.fill(); g.stroke(); }
+  if (k.bag === 'towel') fillStroke(g, 'M84 118 Q100 134 118 120 L122 168 L108 168 L104 134 Z');
+  if (k.bag === 'whistle') { g.fillStyle = CORAL; dot(g, 122, 176, 7); g.fillStyle = '#fff'; }
+  if (k.hair === 'bob') { g.fillStyle = BLUE; fillStroke(g, 'M102 46 C70 44 66 80 72 116 L98 116 L96 84 Z'); g.fillStyle = '#fff'; }
+  g.beginPath(); g.rect(90, 98, 20, 26); g.fill(); g.stroke();                                               // 脖子
+  fillStroke(g, 'M100 49 C116 49 124 62 124 76 L130 84 L124 88 C124 100 114 107 102 107 C86 107 76 94 76 78 C76 62 86 49 100 49 Z');   // 侧脸，带鼻子
+  g.lineWidth = 3.5; strokePath(g, 'M112 97 L122 97'); g.lineWidth = 6;
+  g.fillStyle = BLUE;
+  if (!k.hat) fillStroke(g, 'M104 48 C84 46 74 62 76 82 C78 94 84 102 90 104 L90 82 C90 68 96 60 108 56 Z');   // 后脑勺的头发
+  if (k.hair === 'bun') { g.beginPath(); g.arc(78, 54, 13, 0, 6.2832); g.fill(); g.stroke(); }
+  if (k.headband) { g.fillStyle = CORAL; fillStroke(g, 'M78 60 L124 60 L124 69 L78 69 Z'); }
+  g.fillStyle = '#fff';
+  if (k.hat === 'bucket') { fillStroke(g, 'M76 68 Q76 30 100 30 Q124 30 124 68 Z'); fillStroke(g, 'M54 72 Q100 56 150 74 Q148 86 100 80 Q56 86 54 72 Z'); }
+  if (k.hat === 'cap') { g.fillStyle = BLUE; fillStroke(g, 'M76 70 Q74 32 100 32 Q126 32 124 70 Z'); g.fillStyle = '#fff'; fillStroke(g, 'M112 62 L150 66 Q156 72 150 76 L112 74 Z'); }
+  if (k.hat === 'guard') { g.fillStyle = BLUE; fillStroke(g, 'M70 66 L76 38 L124 38 L130 66 Z'); g.fillStyle = '#fff'; fillStroke(g, 'M104 62 L146 66 L150 76 L104 74 Z'); }
+  g.fillStyle = BLUE; g.fillRect(98, 70, 46, 21);                                                            // 侧面看到的标签
+}
+// 坐着的乘客：down 低头看手机 / front 抬头 / alert 看到你了
+function drawSitter(g, mode) {
+  g.strokeStyle = BLUE; g.lineWidth = 6;
+  g.fillStyle = BLUE; fillStroke(g, 'M78 196 L162 196 L168 232 L150 232 L150 286 L126 286 L122 232 L118 232 L114 286 L90 286 L90 232 L72 232 Z');
+  g.fillStyle = '#fff'; for (const x of [80, 120]) { rrect(g, x, 282, 40, 16, 8); g.fill(); g.stroke(); }
+  const tee = new Path2D('M86 100 Q62 104 56 128 L52 196 L188 196 L184 128 Q178 104 154 100 Q120 116 86 100 Z');
+  g.fill(tee); g.save(); g.clip(tee); g.fillStyle = BLUE; for (const y of [126, 160]) g.fillRect(0, y, 240, 16); g.restore(); g.stroke(tee);
+  g.fillStyle = '#fff'; g.beginPath(); g.rect(108, 80, 24, 24); g.fill(); g.stroke();
+  if (mode === 'down') {
+    g.fillStyle = BLUE; g.beginPath(); g.ellipse(120, 76, 27, 24, 0, 0, 6.2832); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; fillStroke(g, 'M98 86 C102 100 138 100 142 86 C136 92 104 92 98 86 Z');
+  } else {
+    g.beginPath(); g.ellipse(120, 60, 25, 29, 0, 0, 6.2832); g.fill(); g.stroke();
+    g.fillStyle = BLUE; fillStroke(g, 'M95 52 C96 26 144 26 145 52 C132 40 108 40 95 52 Z');
+    g.lineWidth = 3.5; strokePath(g, 'M120 66 L116 76 L121 77 M113 85 L127 85'); g.lineWidth = 6;
+    g.fillStyle = mode === 'alert' ? RED : BLUE; g.fillRect(78, 52, 84, 23);
+    g.fillStyle = '#fff'; g.font = `900 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mode === 'alert' ? '看到了' : '乘客', 120, 64);
+  }
+  g.fillStyle = mode === 'down' ? SUN : '#fff'; rrect(g, 104, 150, 32, 46, 6); g.fill(); g.stroke();          // 手机
+}
+// 读者：坐在桌子后面。down 低头看书 / front 抬头 / alert 看到你了
+function drawReader(g, mode) {
+  g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = '#fff';
+  for (const x of [34, 250]) { g.beginPath(); g.rect(x, 190, 16, 106); g.fill(); g.stroke(); }                // 桌腿
+  const tee = new Path2D('M108 112 Q84 116 76 140 L72 200 L228 200 L224 140 Q216 116 192 112 Q150 128 108 112 Z');
+  g.fill(tee); g.save(); g.clip(tee); g.fillStyle = BLUE; for (const y of [138, 170]) g.fillRect(0, y, 300, 16); g.restore(); g.stroke(tee);
+  g.fillStyle = '#fff'; g.beginPath(); g.rect(138, 92, 24, 24); g.fill(); g.stroke();
+  if (mode === 'down') {                                                                                    // 低头：只看到头顶
+    g.fillStyle = BLUE; g.beginPath(); g.ellipse(150, 88, 27, 24, 0, 0, 6.2832); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; fillStroke(g, 'M128 98 C132 112 168 112 172 98 C166 104 134 104 128 98 Z');
+  } else {
+    g.fillStyle = BLUE; fillStroke(g, 'M122 80 C116 36 184 36 178 80 L182 108 L118 108 Z');
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(150, 72, 25, 29, 0, 0, 6.2832); g.fill(); g.stroke();
+    g.fillStyle = BLUE; fillStroke(g, 'M125 64 C126 38 174 38 175 64 C162 52 138 52 125 64 Z');
+    g.lineWidth = 3.5; strokePath(g, 'M150 78 L146 88 L151 89 M143 97 L157 97'); g.lineWidth = 6;
+    g.fillStyle = mode === 'alert' ? RED : BLUE; g.fillRect(108, 64, 84, 23);
+    g.fillStyle = '#fff'; g.font = `900 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mode === 'alert' ? '看到了' : '读者', 150, 76);
+  }
+  g.fillStyle = '#fff'; rrect(g, 14, 184, 272, 22, 8); g.fill(); g.stroke();                                  // 桌面
+  fillStroke(g, 'M104 184 L150 174 L196 184 L150 190 Z'); g.lineWidth = 3.5; strokePath(g, 'M150 174 L150 190'); g.lineWidth = 6;   // 摊开的书
+  g.fillStyle = CORAL; rrect(g, 222, 150, 30, 34, 6); g.fill(); g.stroke();                                   // 杯子
+}
+// 摄像头：一根杆子顶着一个盒子
+function drawCamera(g, mode) {
+  g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = BLUE;
+  g.fillRect(74, 96, 12, 370); rrect(g, 50, 462, 60, 14, 6); g.fill();
+  g.fillStyle = '#fff'; rrect(g, 30, 34, 100, 58, 10); g.fill(); g.stroke();
+  g.fillStyle = BLUE; g.beginPath(); g.arc(70, 63, 19, 0, 6.2832); g.fill();
+  g.fillStyle = mode === 'alert' ? RED : '#fff'; dot(g, 70, 63, 9);
+  g.fillStyle = mode === 'alert' ? RED : CORAL; dot(g, 112, 48, 6);
+}
+// 坐着的和固定的：贴图少，开局就画好。站着走的路人：朝向 × 步伐组合多，用到哪张才画哪张
+const WT = {
+  reader: { down: makeTex(300, 300, g => drawReader(g, 'down')), front: makeTex(300, 300, g => drawReader(g, 'front')), alert: makeTex(300, 300, g => drawReader(g, 'alert')) },
+  sitter: { down: makeTex(240, 300, g => drawSitter(g, 'down')), front: makeTex(240, 300, g => drawSitter(g, 'front')), alert: makeTex(240, 300, g => drawSitter(g, 'alert')) },
+  camera: { front: makeTex(160, 480, g => drawCamera(g, 'front')), alert: makeTex(160, 480, g => drawCamera(g, 'alert')) },
+};
+const personCache = {};
+function personTex(kind, mode, step) {
+  const key = kind + '/' + mode + '/' + step;
+  return personCache[key] || (personCache[key] = makeTex(200, 480, g => drawPerson(g, KINDS[kind], mode, step), 1.5));
+}
+
+// 场景小物（都是永远面向镜头的平面贴图）
+const DECOR_TEX = {
+  sign: makeTex(120, 480, g => {
+    g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = BLUE;
+    g.fillRect(55, 110, 10, 356); rrect(g, 34, 462, 52, 14, 6); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(60, 62, 50, 0, 6.2832); g.fill(); g.stroke();
+    g.fillStyle = BLUE; rrect(g, 32, 34, 56, 34, 8); g.fill();
+    g.fillStyle = '#fff'; g.fillRect(38, 40, 18, 12); g.fillRect(62, 40, 20, 12);
+    for (const x of [44, 76]) { g.beginPath(); g.arc(x, 70, 6, 0, 6.2832); g.fill(); g.stroke(); }
+    g.fillStyle = BLUE; g.font = '900 17px sans-serif'; g.textAlign = 'center'; g.fillText('BUS', 60, 98);
+  }),
+  bench: makeTex(300, 200, g => {
+    g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = '#fff';
+    for (const x of [36, 246]) { g.beginPath(); g.rect(x, 30, 18, 164); g.fill(); g.stroke(); }
+    for (const y of [34, 68]) { rrect(g, 20, y, 260, 22, 6); g.fill(); g.stroke(); }
+    g.fillStyle = BLUE; rrect(g, 12, 112, 276, 26, 8); g.fill(); g.stroke();
+  }),
+  plant: makeTex(160, 260, g => {
+    g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = '#fff';
+    fillStroke(g, 'M80 172 C50 142 30 92 44 42 C70 72 84 122 80 172 Z');
+    fillStroke(g, 'M80 172 C110 142 132 98 122 52 C96 78 80 122 80 172 Z');
+    fillStroke(g, 'M80 172 C70 122 74 62 84 16 C100 62 96 122 80 172 Z');
+    g.fillStyle = BLUE; fillStroke(g, 'M44 168 L116 168 L106 254 L54 254 Z');
+    g.strokeStyle = '#fff'; g.lineWidth = 3; strokePath(g, 'M52 190 L108 190');
+  }),
+  cart: makeTex(300, 250, g => {                                                                            // 图书馆的还书车
+    g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = '#fff';
+    rrect(g, 30, 40, 240, 170, 10); g.fill(); g.stroke(); strokePath(g, 'M30 124 L270 124');
+    const cols = [BLUE, CORAL, '#fff', SUN, BLUE, '#fff', CORAL, SUN, BLUE];
+    cols.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.rect(44 + i * 24, 56 + (i % 3) * 5, 20, 68 - (i % 3) * 5); g.fill(); g.stroke(); });
+    cols.slice(0, 6).forEach((c, i) => { g.fillStyle = cols[(i + 3) % 9]; g.beginPath(); g.rect(54 + i * 26, 142 + (i % 2) * 6, 22, 68 - (i % 2) * 6); g.fill(); g.stroke(); });
+    g.fillStyle = BLUE; for (const x of [66, 234]) { g.beginPath(); g.arc(x, 228, 16, 0, 6.2832); g.fill(); g.stroke(); }
+  }),
+  palm: makeTex(260, 450, g => {                                                                            // 商场的大盆栽
+    g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = '#fff';
+    g.beginPath(); g.rect(120, 150, 20, 220); g.fill(); g.stroke();
+    for (const d of ['M130 160 C90 120 40 120 14 150 C50 150 96 156 130 160 Z', 'M130 160 C170 120 220 120 246 150 C210 150 164 156 130 160 Z',
+      'M130 160 C100 100 60 60 24 56 C60 86 100 124 130 160 Z', 'M130 160 C160 100 200 60 236 56 C200 86 160 124 130 160 Z', 'M130 160 C120 100 124 50 130 14 C138 50 140 100 130 160 Z']) fillStroke(g, d);
+    g.fillStyle = CORAL; fillStroke(g, 'M82 360 L178 360 L166 442 L94 442 Z');
+    g.strokeStyle = '#fff'; g.lineWidth = 3; strokePath(g, 'M92 382 L168 382');
+  }),
+  treadmill: makeTex(300, 300, g => {                                                                       // 跑步机（正面）
+    g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = '#fff';
+    for (const x of [70, 214]) { g.beginPath(); g.rect(x, 96, 16, 170); g.fill(); g.stroke(); }
+    rrect(g, 60, 60, 180, 46, 10); g.fill(); g.stroke();
+    g.fillStyle = CORAL; dot(g, 150, 83, 9); g.fillStyle = BLUE; g.fillRect(84, 76, 40, 14); g.fillRect(176, 76, 40, 14);
+    rrect(g, 34, 250, 232, 36, 10); g.fill(); g.stroke();
+    g.strokeStyle = '#fff'; g.lineWidth = 3; strokePath(g, 'M60 268 L240 268');
+  }),
+  press: makeTex(320, 260, g => {                                                                           // 卧推架
+    g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = '#fff';
+    for (const x of [84, 220]) { g.beginPath(); g.rect(x, 50, 16, 200); g.fill(); g.stroke(); }
+    g.fillStyle = BLUE; rrect(g, 104, 176, 112, 22, 8); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; for (const x of [116, 190]) { g.beginPath(); g.rect(x, 198, 14, 52); g.fill(); g.stroke(); }
+    g.fillStyle = BLUE; g.fillRect(20, 70, 280, 10);
+    for (const [x, c, h] of [[30, CORAL, 70], [52, BLUE, 54], [252, BLUE, 54], [274, CORAL, 70]]) { g.fillStyle = c; rrect(g, x, 75 - h / 2, 16, h, 5); g.fill(); g.stroke(); }
+  }),
+  ball: makeTex(200, 200, g => {                                                                            // 瑜伽球
+    g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = CORAL; g.beginPath(); g.arc(100, 106, 86, 0, 6.2832); g.fill(); g.stroke();
+    g.strokeStyle = '#fff'; g.lineWidth = 5; strokePath(g, 'M52 72 Q70 46 100 40');
+  }),
+  pole: makeTex(60, 480, g => {                                                                             // 地铁扶手杆
+    g.strokeStyle = BLUE; g.lineWidth = 5; g.fillStyle = '#fff';
+    g.beginPath(); g.rect(22, 4, 16, 472); g.fill(); g.stroke();
+    g.fillStyle = CORAL; g.beginPath(); g.rect(18, 190, 24, 70); g.fill(); g.stroke();
+    g.fillStyle = BLUE; g.fillRect(8, 466, 44, 12);
+  }),
+  banner: makeTex(220, 400, g => {                                                                          // 促销立牌
+    g.strokeStyle = BLUE; g.lineWidth = 6; g.fillStyle = BLUE;
+    g.fillRect(104, 250, 12, 136); rrect(g, 70, 380, 80, 14, 6); g.fill();
+    g.fillStyle = CORAL; rrect(g, 20, 20, 180, 240, 14); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.font = '900 50px sans-serif'; g.textAlign = 'center'; g.fillText('SALE', 110, 110);
+    g.fillStyle = SUN; g.beginPath(); g.arc(110, 180, 44, 0, 6.2832); g.fill(); g.stroke();
+    g.fillStyle = BLUE; g.font = '900 30px sans-serif'; g.fillText('50%', 110, 191);
+  }),
+};
+
+// 画面颗粒：一张小噪点图，放大后用"正片叠底"盖在最上面
+const grainTex = (() => {
+  const c = document.createElement('canvas'); c.width = 240; c.height = 150;
+  const g = c.getContext('2d'), im = g.createImageData(240, 150);
+  for (let i = 0; i < im.data.length; i += 4) { const v = 200 + Math.random() * 55; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); return c;
+})();
+function drawGrain() { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.3; ctx.drawImage(grainTex, 0, 0, W, H); ctx.restore(); }
+
+// 天空里的色块拱门和手绘小涂鸦：位置按"朝向角度"固定，转头时会跟着平移。颜色跟关卡走
+const ARCHES = [];
+for (let a = 0, i = 0; a < Math.PI * 2 - 0.3; i++) {
+  const w = 220 + ((i * 97) % 5) * 45;
+  ARCHES.push({ a, w, h: w / 2 + 50 + ((i * 53) % 4) * 55, c: i % 3 });
+  a += 0.4 + ((i * 31) % 3) * 0.13;
+}
+const SKY_DOODLES = [
+  { a: -1.2, y: 150, kind: 'loops' }, { a: -0.35, y: 205, kind: 'squig' }, { a: 0.55, y: 140, kind: 'stack' }, { a: 1.5, y: 195, kind: 'spark' },
+  { a: 2.5, y: 150, kind: 'loops' }, { a: 3.4, y: 200, kind: 'squig' }, { a: 4.3, y: 145, kind: 'stack' }, { a: 5.2, y: 190, kind: 'spark' },
+];
+const SKY_PATHS = {
+  loops: new Path2D('M18 0 A18 18 0 1 1 -18 0 A18 18 0 1 1 18 0 M30 12 A12 12 0 1 1 6 12 A12 12 0 1 1 30 12 M34 -22 A5 5 0 1 1 24 -22 A5 5 0 1 1 34 -22'),
+  squig: new Path2D('M-30 -20 C-46 -4 -22 8 -24 -8 C-26 -22 -6 -10 -10 6 C-14 20 8 12 4 -2 C0 -14 20 -4 14 12 C10 24 26 26 30 14'),
+  stack: new Path2D('M-22 -16 q6 -8 12 0 q6 8 12 0 q6 -8 12 0 M-22 0 q6 -8 12 0 q6 8 12 0 q6 -8 12 0 M-22 16 q6 -8 12 0 q6 8 12 0 q6 -8 12 0'),
+  spark: new Path2D('M0 -22 L0 -8 M0 8 L0 22 M-22 0 L-8 0 M8 0 L22 0 M5 0 A5 5 0 1 1 -5 0 A5 5 0 1 1 5 0'),
+};
+const skyX = a => { const d = wrapAngle(a - player.a); return Math.abs(d) < 1.25 ? W / 2 + Math.tan(d) * SCALE : null; };
+
+/* ───────────────────────── 画面：背景 → 墙 → 人物贴图 → 目标点 → 双手 → 小地图 ───────────────────────── */
+function drawBackdrop() {
+  const pal = level.palette;
+  ctx.fillStyle = pal.sky; ctx.fillRect(0, 0, W, Math.max(0, horizon));
+  for (const ar of ARCHES) {
+    const x = skyX(ar.a); if (x === null) continue;
+    const r = ar.w / 2;
+    ctx.fillStyle = pal.arches[ar.c]; ctx.beginPath(); ctx.moveTo(x - r, horizon); ctx.lineTo(x - r, horizon - ar.h + r);
+    ctx.arc(x, horizon - ar.h + r, r, Math.PI, 0); ctx.lineTo(x + r, horizon); ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = pal.doodle || BLUE; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const d of SKY_DOODLES) {
+    const x = skyX(d.a); if (x === null) continue;
+    ctx.save(); ctx.translate(x, horizon - d.y); ctx.stroke(SKY_PATHS[d.kind]); ctx.restore();
+  }
+  const fl = ctx.createLinearGradient(0, horizon, 0, H);        // 地面：远处深一点，近处浅
+  fl.addColorStop(0, pal.floorFar); fl.addColorStop(0.55, pal.floor); fl.addColorStop(1, pal.floor);
+  ctx.fillStyle = fl; ctx.fillRect(0, horizon, W, H - horizon);
+}
+
+// 墙面的几种"花纹"，都是一列一列画的。u 是这一列在这面墙上的横向位置（0–1）
+const col = (x, y0, lh, a, b, c) => { ctx.fillStyle = c; ctx.fillRect(x, y0 + lh * a, STRIP, lh * (b - a)); };   // 在这一列的 a–b 高度段涂色
+function wallPlain(x, y0, lh, u, side, boundary) {              // 外圈钴蓝；室内的墙和柱子白底蓝线
+  const seam = !boundary && (u < 0.03 || u > 0.97), lw = clamp(lh * 0.012, 2, 5);
+  ctx.fillStyle = seam ? BLUE : boundary ? (side === 0 ? (level.palette.edge || BLUE) : (level.palette.edgeShade || BLUE_D)) : (side === 0 ? '#FFFFFF' : '#EDF0FB');
+  ctx.fillRect(x, y0, STRIP, lh);
+  ctx.fillStyle = boundary ? '#FFFFFF' : BLUE;
+  if (!boundary) { ctx.fillRect(x, y0, STRIP, lw); ctx.fillRect(x, y0 + lh - lw, STRIP, lw); }
+  if (lh > 46) { ctx.fillRect(x, y0 + lh * 0.34, STRIP, lw * 0.8); ctx.fillRect(x, y0 + lh * 0.67, STRIP, lw * 0.8); }
+}
+function wallAd(x, y0, lh, u) {                                 // 广告牌：珊瑚色边框，黄底海报，一个蓝色圆
+  const lw = clamp(lh * 0.012, 2, 5);
+  col(x, y0, lh, 0, 1, CORAL);
+  if (u > 0.1 && u < 0.9) {
+    col(x, y0, lh, 0.12, 0.88, SUN);
+    const dx = u - 0.5, r = 0.24;
+    if (Math.abs(dx) < r) { const dy = Math.sqrt(r * r - dx * dx); col(x, y0, lh, 0.42 - dy, 0.42 + dy, BLUE); }
+    if (u > 0.24 && u < 0.76) col(x, y0, lh, 0.74, 0.79, '#FFFFFF');
+    ctx.fillStyle = BLUE; ctx.fillRect(x, y0 + lh * 0.12, STRIP, lw); ctx.fillRect(x, y0 + lh * 0.88 - lw, STRIP, lw);
+  }
+  if (Math.abs(u - 0.1) < 0.014 || Math.abs(u - 0.9) < 0.014) col(x, y0, lh, 0.12, 0.88, BLUE);
+  if (u < 0.03 || u > 0.97) col(x, y0, lh, 0, 1, BLUE);
+  ctx.fillStyle = BLUE; ctx.fillRect(x, y0, STRIP, lw); ctx.fillRect(x, y0 + lh - lw, STRIP, lw);
+}
+function wallVending(x, y0, lh, u) {                            // 自动售货机：蓝色机身，白色橱窗里三排饮料
+  const lw = clamp(lh * 0.012, 2, 5);
+  col(x, y0, lh, 0, 1, BLUE);
+  if (u > 0.14 && u < 0.86) {
+    col(x, y0, lh, 0.1, 0.6, '#FFFFFF');
+    const cell = ((u - 0.14) / 0.72 * 4) % 1;
+    if (cell > 0.22 && cell < 0.78) { col(x, y0, lh, 0.13, 0.23, CORAL); col(x, y0, lh, 0.29, 0.39, SUN); col(x, y0, lh, 0.45, 0.55, CORAL); }
+    ctx.fillStyle = BLUE; ctx.fillRect(x, y0 + lh * 0.255, STRIP, lw); ctx.fillRect(x, y0 + lh * 0.415, STRIP, lw);
+  }
+  if (u > 0.3 && u < 0.7) col(x, y0, lh, 0.72, 0.81, '#FFFFFF');
+  if (u < 0.03 || u > 0.97) col(x, y0, lh, 0, 1, '#FFFFFF');
+}
+const BOOK_COLS = [BLUE, CORAL, '#FFFFFF', SUN, BLUE, ORANGE, '#FFFFFF', CORAL];
+function wallBooks(x, y0, lh, u, mapX, mapY) {                  // 书架：白色柜体，三层书脊，高矮颜色不一
+  const lw = clamp(lh * 0.012, 2, 5);
+  col(x, y0, lh, 0, 1, '#FFFFFF');
+  for (let r = 0; r < 3; r++) {
+    const top = 0.06 + r * 0.31, pos = u * 8 + r * 2.6 + mapX * 3 + mapY * 5, idx = Math.floor(pos), frac = pos - idx;
+    const hsh = ((idx * 2654435761) >>> 0) % 100 / 100;         // 每本书一个固定的"随机数"
+    if (u > 0.05 && u < 0.95) {
+      if (hsh > 0.12) col(x, y0, lh, top + 0.02 + hsh * 0.07, top + 0.27, frac < 0.1 ? BLUE : BOOK_COLS[(idx * 3 + r) % BOOK_COLS.length]);
+    }
+    ctx.fillStyle = BLUE; ctx.fillRect(x, y0 + lh * (top + 0.27), STRIP, lw);
+  }
+  if (u < 0.05 || u > 0.95) col(x, y0, lh, 0, 1, BLUE);
+  ctx.fillStyle = BLUE; ctx.fillRect(x, y0, STRIP, lw * 1.5); ctx.fillRect(x, y0 + lh - lw * 1.5, STRIP, lw * 1.5);
+}
+function wallGlass(x, y0, lh, u, mapX) {                        // 店铺橱窗：招牌 + 玻璃 + 里面一个模特
+  const lw = clamp(lh * 0.012, 2, 5), sign = [CORAL, SUN, ORANGE][mapX % 3];
+  col(x, y0, lh, 0, 0.16, sign); col(x, y0, lh, 0.16, 0.9, '#DCE6FF'); col(x, y0, lh, 0.9, 1, '#FFFFFF');
+  if (u > 0.2 && u < 0.8) col(x, y0, lh, 0.06, 0.1, '#FFFFFF');
+  if ((u > 0.12 && u < 0.17) || (u > 0.2 && u < 0.22)) col(x, y0, lh, 0.2, 0.62, '#FFFFFF');   // 玻璃反光
+  const dx = Math.abs(u - 0.6);
+  if (dx < 0.12) { const dy = 0.17 * Math.sqrt(1 - (dx / 0.12) ** 2); col(x, y0, lh, 0.5 - dy, 0.5 + dy, BLUE); }
+  if (dx < 0.05) { const dy = Math.sqrt(0.05 * 0.05 - dx * dx); col(x, y0, lh, 0.27 - dy, 0.27 + dy, BLUE); }
+  if (dx < 0.012) col(x, y0, lh, 0.66, 0.9, BLUE);
+  if (u < 0.035 || u > 0.965) col(x, y0, lh, 0.16, 1, BLUE);
+  ctx.fillStyle = BLUE; ctx.fillRect(x, y0 + lh * 0.16, STRIP, lw); ctx.fillRect(x, y0 + lh * 0.9, STRIP, lw); ctx.fillRect(x, y0, STRIP, lw); ctx.fillRect(x, y0 + lh - lw, STRIP, lw);
+}
+function wallKiosk(x, y0, lh, u) {                              // 小卖亭：条纹遮阳篷 + 柜台
+  const lw = clamp(lh * 0.012, 2, 5);
+  col(x, y0, lh, 0, 0.3, Math.floor(u * 6) % 2 ? '#FFFFFF' : CORAL); col(x, y0, lh, 0.3, 0.56, BLUE_D); col(x, y0, lh, 0.56, 1, '#FFFFFF');
+  if (u > 0.2 && u < 0.8 && Math.floor(u * 10) % 2) col(x, y0, lh, 0.4, 0.56, SUN);                // 柜台上的商品
+  ctx.fillStyle = BLUE;
+  ctx.fillRect(x, y0 + lh * 0.3 - lw, STRIP, lw); ctx.fillRect(x, y0 + lh * 0.56, STRIP, lw * 1.4); ctx.fillRect(x, y0 + lh * 0.78, STRIP, lw * 0.8);
+  ctx.fillRect(x, y0, STRIP, lw); ctx.fillRect(x, y0 + lh - lw, STRIP, lw);
+  if (u < 0.03 || u > 0.97) col(x, y0, lh, 0, 1, BLUE);
+}
+
+function wallMirror(x, y0, lh, u, mapX) {                       // 镜子墙：浅蓝镜面、白色反光条、镜子里模糊的人影、一根扶手
+  const lw = clamp(lh * 0.012, 2, 5), s = (u + mapX * 0.37) % 1;
+  col(x, y0, lh, 0, 1, '#DCE6FF');
+  if ((s > 0.18 && s < 0.24) || (s > 0.28 && s < 0.3)) col(x, y0, lh, 0.08, 0.5, '#FFFFFF');
+  const dx = Math.abs(((u + mapX * 0.61) % 1) - 0.62);
+  if (dx < 0.1) { const dy = 0.2 * Math.sqrt(1 - (dx / 0.1) ** 2); col(x, y0, lh, 0.62 - dy, 0.92, '#B4C4F4'); }
+  if (dx < 0.045) { const dy = Math.sqrt(0.045 * 0.045 - dx * dx); col(x, y0, lh, 0.34 - dy, 0.34 + dy, '#B4C4F4'); }
+  col(x, y0, lh, 0.58, 0.58 + 0.02, '#FFFFFF'); ctx.fillStyle = BLUE; ctx.fillRect(x, y0 + lh * 0.6, STRIP, lw);
+  if (u < 0.03 || u > 0.97) col(x, y0, lh, 0, 1, BLUE);
+  ctx.fillStyle = BLUE; ctx.fillRect(x, y0, STRIP, lw * 1.5); ctx.fillRect(x, y0 + lh - lw * 1.5, STRIP, lw * 1.5);
+}
+function wallLockers(x, y0, lh, u) {                            // 储物柜：每格三列、上下两层，带透气缝和把手
+  const lw = clamp(lh * 0.012, 2, 5), f = (u * 3) % 1;
+  col(x, y0, lh, 0, 1, '#FFFFFF');
+  if (f > 0.25 && f < 0.75) for (const yy of [0.1, 0.14, 0.18, 0.58, 0.62, 0.66]) col(x, y0, lh, yy, yy + 0.014, BLUE);
+  if (f > 0.74 && f < 0.86) { col(x, y0, lh, 0.34, 0.41, CORAL); col(x, y0, lh, 0.82, 0.89, CORAL); }
+  if (f < 0.06 || f > 0.94) col(x, y0, lh, 0, 1, BLUE);
+  ctx.fillStyle = BLUE; ctx.fillRect(x, y0 + lh * 0.5, STRIP, lw); ctx.fillRect(x, y0, STRIP, lw * 1.5); ctx.fillRect(x, y0 + lh - lw * 1.5, STRIP, lw * 1.5);
+}
+function wallRack(x, y0, lh, u) {                               // 哑铃架：上面一张海报，下面两层架子摆着一排排哑铃
+  const lw = clamp(lh * 0.012, 2, 5), f = (u * 4) % 1;
+  col(x, y0, lh, 0, 1, '#FFFFFF');
+  if (u > 0.2 && u < 0.8) { col(x, y0, lh, 0.07, 0.3, SUN); if (u > 0.3 && u < 0.7) col(x, y0, lh, 0.16, 0.21, BLUE); }
+  for (const [shelf, c] of [[0.6, BLUE], [0.88, CORAL]]) {
+    if ((f > 0.1 && f < 0.3) || (f > 0.7 && f < 0.9)) col(x, y0, lh, shelf - 0.15, shelf, c);
+    else if (f >= 0.3 && f <= 0.7) col(x, y0, lh, shelf - 0.09, shelf - 0.06, BLUE);
+    ctx.fillStyle = BLUE; ctx.fillRect(x, y0 + lh * shelf, STRIP, lw * 1.6);
+  }
+  if (u < 0.04 || u > 0.96) col(x, y0, lh, 0.36, 1, BLUE);
+  ctx.fillStyle = BLUE; ctx.fillRect(x, y0, STRIP, lw); ctx.fillRect(x, y0 + lh - lw, STRIP, lw);
+}
+
+function wallWindow(x, y0, lh, u, mapX) {                       // 车厢侧壁：广告条、车窗（行驶时窗外灯光掠过，停站时看得到站台）、一排座椅
+  const lw = clamp(lh * 0.012, 2, 5), stopped = state.stopped;
+  col(x, y0, lh, 0, 1, '#FFFFFF');
+  col(x, y0, lh, 0.05, 0.13, mapX % 2 ? SUN : CORAL);
+  if (u > 0.06 && u < 0.94) {
+    col(x, y0, lh, 0.2, 0.56, stopped ? '#FFF4DF' : '#141C5C');
+    if (stopped) { col(x, y0, lh, 0.5, 0.53, SUN); if ((u + mapX * 0.5) % 1 < 0.14) col(x, y0, lh, 0.2, 0.5, '#E7B487'); }
+    else {
+      if ((u + mapX + state.time * 2.6) % 1.7 < 0.16) col(x, y0, lh, 0.3, 0.33, SUN);
+      if ((u + mapX * 1.3 + state.time * 2.6) % 2.3 < 0.1) col(x, y0, lh, 0.42, 0.44, '#FFFFFF');
+    }
+  }
+  col(x, y0, lh, 0.66, 0.84, CORAL); col(x, y0, lh, 0.84, 0.9, BLUE_D);
+  if ((u * 2) % 1 < 0.05) col(x, y0, lh, 0.66, 0.84, BLUE);
+  if (u < 0.04 || u > 0.96) col(x, y0, lh, 0.16, 0.6, BLUE);
+  ctx.fillStyle = BLUE;
+  for (const yy of [0.2, 0.56, 0.66, 0.84]) ctx.fillRect(x, y0 + lh * yy, STRIP, lw);
+  ctx.fillRect(x, y0, STRIP, lw); ctx.fillRect(x, y0 + lh - lw, STRIP, lw);
+}
+function wallDoor(x, y0, lh, u, mapX, mapY) {                   // 车门：两格宽一对。行驶时关着，到站时向两边滑开，露出站台
+  const lw = clamp(lh * 0.012, 2, 5), t = (cellAt(mapX - 1, mapY) === 'D' ? 1 : 0) + u, gap = state.doorOpen * 0.82, off = Math.abs(t - 1);
+  if (off < gap) {                                              // 开着的部分：站台
+    col(x, y0, lh, 0, 1, '#FFF4DF'); col(x, y0, lh, 0.9, 0.94, SUN);
+    if (off < 0.16) { col(x, y0, lh, 0.5, 0.9, '#E7B487'); const dy = Math.sqrt(Math.max(0, 0.0064 - (off * 0.5) ** 2)); col(x, y0, lh, 0.42 - dy, 0.42 + dy, '#E7B487'); }
+  } else {
+    col(x, y0, lh, 0, 1, '#DCE6FF');
+    if (off > gap + 0.16 && off < 0.84) col(x, y0, lh, 0.2, 0.52, state.stopped ? '#FFF4DF' : '#141C5C');
+    if (off < gap + 0.035) col(x, y0, lh, 0.12, 1, BLUE);
+    ctx.fillStyle = BLUE; ctx.fillRect(x, y0 + lh * 0.2, STRIP, lw); ctx.fillRect(x, y0 + lh * 0.52, STRIP, lw);
+  }
+  col(x, y0, lh, 0, 0.12, BLUE); if (off < 0.5) col(x, y0, lh, 0.04, 0.08, state.stopped ? SUN : CORAL);       // 门楣和指示灯
+  if (t < 0.03 || t > 1.97) col(x, y0, lh, 0, 1, BLUE);
+  ctx.fillStyle = BLUE; ctx.fillRect(x, y0 + lh - lw, STRIP, lw);
+}
+
+function drawWalls() {
+  drawBackdrop();
+  const dirX = Math.cos(player.a), dirY = Math.sin(player.a), plX = -dirY * PLANE, plY = dirX * PLANE;
+  for (let c = 0; c < COLS; c++) {
+    const camX = 2 * (c + 0.5) / COLS - 1;
+    const rdx = dirX + plX * camX, rdy = dirY + plY * camX;
+    let mapX = Math.floor(player.x), mapY = Math.floor(player.y);
+    const ddx = Math.abs(1 / rdx), ddy = Math.abs(1 / rdy);
+    let stepX, stepY, sdx, sdy, side = 0;
+    if (rdx < 0) { stepX = -1; sdx = (player.x - mapX) * ddx; } else { stepX = 1; sdx = (mapX + 1 - player.x) * ddx; }
+    if (rdy < 0) { stepY = -1; sdy = (player.y - mapY) * ddy; } else { stepY = 1; sdy = (mapY + 1 - player.y) * ddy; }
+    for (let guard = 0; guard < 64; guard++) {
+      if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0; } else { sdy += ddy; mapY += stepY; side = 1; }
+      if (isWall(mapX + 0.5, mapY + 0.5)) break;
+    }
+    const perp = Math.max(0.05, side === 0 ? sdx - ddx : sdy - ddy);
+    zbuf[c] = perp;
+    const lh = SCALE / perp, y0 = horizon - lh / 2, x = c * STRIP;
+    let u = side === 0 ? player.y + perp * rdy : player.x + perp * rdx; u -= Math.floor(u);
+    const ch = cellAt(mapX, mapY);
+    if (ch === 'A') wallAd(x, y0, lh, u);
+    else if (ch === 'V') wallVending(x, y0, lh, u);
+    else if (ch === 'B') wallBooks(x, y0, lh, u, mapX, mapY);
+    else if (ch === 'G') wallGlass(x, y0, lh, u, mapX);
+    else if (ch === 'K') wallKiosk(x, y0, lh, u);
+    else if (ch === 'M') wallMirror(x, y0, lh, u, mapX);
+    else if (ch === 'L') wallLockers(x, y0, lh, u);
+    else if (ch === 'R') wallRack(x, y0, lh, u);
+    else if (ch === 'W') wallWindow(x, y0, lh, u, mapX);
+    else if (ch === 'D') wallDoor(x, y0, lh, u, mapX, mapY);
+    else wallPlain(x, y0, lh, u, side, mapX === 0 || mapY === 0 || mapX === MAP_W - 1 || mapY === MAP_H - 1);
+  }
+}
+
+function drawSprite(tex, x, y, worldW, worldH, lift = 0, flip = false) {      // lift：离地高度，用来做走路时的一颠一颠
+  const pr = project(x, y);
+  if (pr.depth <= 0.12) return null;
+  const cx = (W / 2) * (1 + pr.side / pr.depth);
+  const hpx = worldH * SCALE / pr.depth, wpx = worldW * SCALE / pr.depth;
+  const bottom = horizon + (0.5 - lift) * SCALE / pr.depth, top = bottom - hpx, left = cx - wpx / 2;
+  const c0 = Math.max(0, Math.floor(left / STRIP)), c1 = Math.min(COLS - 1, Math.floor((left + wpx) / STRIP));
+  let visible = false;
+  for (let c = c0; c <= c1; c++) {
+    if (zbuf[c] <= pr.depth) continue;
+    const u = (c * STRIP - left) / wpx;
+    if (u < 0 || u >= 1) continue;
+    const sw = Math.max(0.5, STRIP / wpx * tex.width), sx = flip ? Math.max(0, (1 - u) * tex.width - sw) : u * tex.width;
+    ctx.drawImage(tex, sx, 0, sw, tex.height, c * STRIP, top, STRIP + 0.6, hpx);
+    visible = true;
+  }
+  return { cx, top, bottom, left, wpx, hpx, depth: pr.depth, visible };
+}
+
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+// 第一人称的手：手背朝自己，四根手指 + 拇指，蓝白条纹长袖。curl 0→1 时手指收拢（挤）
+function drawHand(tipX, tipY, rot, inner, scale, curl) {
+  ctx.save(); ctx.translate(tipX, tipY); ctx.rotate(rot); ctx.scale(scale, scale); ctx.translate(0, 62);
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = BLUE; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const paint = () => { ctx.fill(); ctx.stroke(); };
+  ctx.beginPath(); ctx.moveTo(-34, 100); ctx.lineTo(-46, 780); ctx.lineTo(46, 780); ctx.lineTo(34, 100); ctx.closePath(); paint();   // 袖子
+  ctx.save(); ctx.clip(); ctx.fillStyle = BLUE; for (let y = 150; y < 780; y += 58) ctx.fillRect(-70, y, 140, 26); ctx.restore();
+  ctx.stroke();
+  ctx.save(); ctx.translate(inner * 34, 54); ctx.rotate(-inner * (0.85 - 0.4 * curl)); roundRectPath(-9, -46, 18, 60, 9); paint(); ctx.restore();   // 拇指
+  roundRectPath(-36, -8, 72, 114, 24); paint();                                                                                      // 手背
+  const base = [34, 46, 52, 48], fx = [-27, -9, 9, 27];                                                                               // 小指→食指
+  for (let i = 0; i < 4; i++) { const L = base[inner > 0 ? i : 3 - i] * (1 - 0.5 * curl); roundRectPath(fx[i] - 8, -L, 16, L + 18, 8); paint(); }
+  ctx.fillStyle = BLUE; roundRectPath(-38, 98, 76, 18, 6); paint();                                                                   // 袖口
+  ctx.lineWidth = 3; for (const x of [-18, 0, 18]) { ctx.beginPath(); ctx.moveTo(x, 8); ctx.lineTo(x, 18); ctx.stroke(); }
+  ctx.restore();
+}
+
+function drawTargetsAndHands(pp, aim) {
+  const ease = hands.raise * hands.raise * (3 - 2 * hands.raise);
+  const tgt = { L: null, R: null };
+  if (pp) for (const s of ['L', 'R']) tgt[s] = { x: pp.left + targetU(s) * pp.wpx, y: pp.top + TARGET_V * pp.hpx, r: clamp(pp.wpx * 0.06, 10, 34) };
+  if (pp) lastTargets = tgt;
+
+  if (pp && ease > 0.25) {
+    ctx.globalAlpha = clamp((ease - 0.25) / 0.5, 0, 1);
+    for (const s of ['L', 'R']) {
+      const t = tgt[s], aimed = aim.ready && aim.side === s;
+      ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.strokeStyle = LINE; ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = BLUE; ctx.beginPath(); ctx.arc(t.x, t.y, t.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * state.reserve[s]); ctx.stroke();
+      ctx.beginPath(); ctx.arc(t.x, t.y, t.r * 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = aimed ? BLUE : '#fff'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = BLUE; ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.textAlign = 'center';
+    for (const f of floaters) {                                 // 存量低的时候数字变小变灰，提示"换边"
+      const t = tgt[f.side]; ctx.globalAlpha = 1 - f.t / 0.7;
+      ctx.font = `900 ${f.weak ? 16 : 24}px ${FONT}`; ctx.fillStyle = f.weak ? '#5568C9' : BLUE;
+      ctx.fillText(f.text, t.x, t.y - t.r - 14 - f.t * 50);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // 声音快到红线时，搭档嘴边冒出一圈圈声波
+  if (pp && state.mode === 'playing') {
+    const loud = clamp((state.noise / noiseLimit() - 0.45) / 0.55, 0, 1);
+    if (loud > 0) {
+      const mx = pp.left + 0.5 * pp.wpx, my = pp.top + 0.145 * pp.hpx, s = pp.wpx / 300;
+      ctx.strokeStyle = loud >= 1 ? RED : BLUE; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      for (const sgn of [-1, 1]) for (let i = 0; i < 3; i++) {
+        if (loud < (i + 0.5) / 3) continue;
+        const r = (46 + i * 16 + Math.sin(state.time * 12 + i) * 2) * s;
+        ctx.beginPath(); ctx.arc(mx, my, r, sgn > 0 ? -0.5 : Math.PI - 0.5, sgn > 0 ? 0.5 : Math.PI + 0.5); ctx.stroke();
+      }
+    }
+  }
+  // 双手：走路时垂在下方，贴近时抬到目标点下面，挤的时候往上顶一下
+  const bobX = Math.sin(hands.bob) * 8 * (1 - ease), bobY = Math.abs(Math.cos(hands.bob)) * 10 * (1 - ease);
+  for (const s of ['L', 'R']) {
+    const sign = s === 'L' ? -1 : 1;
+    const low = { x: W / 2 + sign * W * 0.23 + bobX, y: H - 34 + bobY };
+    const t = tgt[s] || { x: W / 2 + sign * 80, y: H / 2, r: 40 };
+    const k = Math.max(Math.sin((hands.sq[s] / 0.18) * Math.PI), hands.lean[s] * 0.3);   // 挤：0→1→0；瞄着的那只手先凑上去三成
+    const up = { x: t.x + sign * 20 - sign * 14 * k, y: t.y + t.r + 12 - (t.r + 6) * k };
+    if (pp && state.suck > 0) { up.x = lerp(up.x, pp.cx + sign * pp.wpx * 0.21, state.suck); up.y = lerp(up.y, t.y + pp.hpx * 0.2, state.suck); }   // 吸的时候两手扶着腰
+    drawHand(lerp(low.x, up.x, ease), lerp(low.y, up.y, ease), -sign * 0.6, -sign, 0.7 * (1 - 0.05 * k), k);
+  }
+  drawDoodles(tgt);
+}
+
+// 每挤一下，目标点周围蹦出几个手绘小涂鸦：短线、小圈、波浪、奶滴
+const DOODLE_KINDS = ['ray', 'ray', 'ray', 'ring', 'squig', 'drop', 'drop'];
+function spawnDoodles(side, count) {
+  const n = count || 6 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) doodles.push({
+    side, t: 0, life: 0.4 + Math.random() * 0.25, ang: UP + (side === 'L' ? -0.5 : 0.5) + (Math.random() - 0.5) * 2.8,
+    dist: 1.35 + Math.random() * 0.9, kind: DOODLE_KINDS[Math.floor(Math.random() * DOODLE_KINDS.length)], rot: Math.random() * 6.28, size: 0.8 + Math.random() * 0.6,
+  });
+}
+function drawDoodles(tgt) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const d of doodles) {
+    const t = tgt[d.side]; if (!t) continue;
+    const k = d.t / d.life, e = 1 - Math.pow(1 - k, 3), R = t.r * (d.dist + 0.8 * e), s = d.size * (0.5 + 0.5 * e) * t.r / 26;
+    ctx.save(); ctx.translate(t.x + Math.cos(d.ang) * R, t.y + Math.sin(d.ang) * R);
+    ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3; ctx.strokeStyle = BLUE; ctx.lineWidth = 4;
+    if (d.kind === 'ray') { ctx.rotate(d.ang); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(15 * s, 0); ctx.stroke(); }
+    else if (d.kind === 'ring') { ctx.beginPath(); ctx.arc(0, 0, 6 * s, 0, 6.2832); ctx.stroke(); }
+    else if (d.kind === 'drop') {
+      ctx.rotate(d.ang + Math.PI / 2); ctx.beginPath(); ctx.moveTo(0, -10 * s);
+      ctx.quadraticCurveTo(8 * s, 3 * s, 0, 7 * s); ctx.quadraticCurveTo(-8 * s, 3 * s, 0, -10 * s);
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+    } else {
+      ctx.rotate(d.rot); ctx.beginPath(); ctx.moveTo(-11 * s, 0);
+      ctx.bezierCurveTo(-6 * s, -9 * s, -3 * s, 9 * s, 2 * s, 0); ctx.bezierCurveTo(5 * s, -7 * s, 9 * s, 7 * s, 12 * s, 0); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawCrosshair(aim) {
+  const x = W / 2, y = H / 2;
+  ctx.lineCap = 'round';
+  for (const [color, lw] of [['#fff', 6], [BLUE, 2.5]]) {
+    ctx.strokeStyle = color; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(x - 10, y); ctx.lineTo(x + 10, y); ctx.moveTo(x, y - 10); ctx.lineTo(x, y + 10); ctx.stroke();
+  }
+}
+
+function drawMinimap() {
+  const tile = Math.floor(176 / MAP_W), mw = MAP_W * tile, mh = MAP_H * tile, x0 = W - mw - 18, y0 = H - mh - 18;
+  ctx.fillStyle = '#fff'; ctx.fillRect(x0, y0, mw, mh);
+  ctx.fillStyle = BLUE;
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (isWall(x + 0.5, y + 0.5)) ctx.fillRect(x0 + x * tile, y0 + y * tile, tile, tile);
+  if (state.noise >= noiseLimit() * 0.6) {                  // 声音范围圈
+    ctx.strokeStyle = state.noise >= noiseLimit() ? RED : '#5568C9'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(x0 + partner.x * tile, y0 + partner.y * tile, T.hearRange * tile, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const w of watchers) {                                   // 视线锥：被墙挡住的部分不画；没在看的人只画一个点
+    if (w.awake || w.phase === 'warn') {
+      ctx.beginPath(); ctx.moveTo(x0 + w.x * tile, y0 + w.y * tile);
+      for (let i = 0; i <= 20; i++) {
+        const a = w.a - w.fov / 2 + w.fov * i / 20; let d = 0;
+        while (d < w.range && !isWall(w.x + Math.cos(a) * d, w.y + Math.sin(a) * d)) d += 0.12;
+        ctx.lineTo(x0 + (w.x + Math.cos(a) * d) * tile, y0 + (w.y + Math.sin(a) * d) * tile);
+      }
+      ctx.closePath(); ctx.fillStyle = !w.awake ? 'rgba(229,34,42,.1)' : w.seeing ? 'rgba(229,34,42,.5)' : 'rgba(229,34,42,.24)'; ctx.fill();
+    }
+    ctx.fillStyle = w.mode === 'investigate' ? ORANGE : RED; ctx.beginPath(); ctx.arc(x0 + w.x * tile, y0 + w.y * tile, w.awake ? 4 : 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = BLUE; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(x0 + partner.x * tile, y0 + partner.y * tile, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.save(); ctx.translate(x0 + player.x * tile, y0 + player.y * tile); ctx.rotate(player.a);
+  ctx.fillStyle = BLUE; ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -5); ctx.lineTo(-5, 5); ctx.closePath(); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = BLUE; ctx.lineWidth = 3; ctx.strokeRect(x0 - 1.5, y0 - 1.5, mw + 3, mh + 3);
+}
+
+function drawTouchUi() {                                        // 只在用过触屏之后才画：摇杆和"吸"按钮
+  if (!touch.used) return;
+  ctx.lineWidth = 4; ctx.strokeStyle = BLUE;
+  if (touch.move) {
+    const m = touch.move, dx = clamp(m.x - m.ox, -70, 70), dy = clamp(m.y - m.oy, -70, 70);
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(m.ox, m.oy, 70, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = BLUE; ctx.beginPath(); ctx.arc(m.ox + dx, m.oy + dy, 26, 0, 6.2832); ctx.fill();
+  }
+  if (canSuck()) {
+    ctx.fillStyle = touch.suck ? BLUE : 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(SUCK_BTN.x, SUCK_BTN.y, SUCK_BTN.r, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = touch.suck ? '#fff' : BLUE; ctx.font = `900 30px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('吸', SUCK_BTN.x, SUCK_BTN.y + 2); ctx.textBaseline = 'alphabetic';
+  }
+}
+function drawOffscreenAlerts() {                                // 看到你的路人不在画面里时，在屏幕边缘指出方向
+  for (const w of watchers) {
+    if (!w.seeing) continue;
+    const rel = wrapAngle(Math.atan2(w.y - player.y, w.x - player.x) - player.a);
+    if (Math.abs(rel) < 0.5) continue;                          // 在画面里，头顶已经有感叹号
+    const sign = rel > 0 ? 1 : -1, behind = Math.abs(rel) > 2.3;
+    const x = behind ? W / 2 : W / 2 + sign * (W / 2 - 34), y = behind ? H - 150 : H / 2;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(behind ? Math.PI / 2 : (sign > 0 ? 0 : Math.PI));
+    ctx.fillStyle = RED; ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-10, -22); ctx.lineTo(-10, 22); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function bubble(r, text, color) {                               // 路人头顶的小气泡：! 看到了 / ? 要抬头了、听到了
+  const rad = clamp(r.wpx * 0.2, 8, 22), bx = r.cx, by = r.top - rad - 6;
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(bx, by, rad, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(rad * 1.3)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx, by + 1); ctx.textBaseline = 'alphabetic';
+}
+
+function renderScene(z) {
+  // 贴近搭档、手抬起时，镜头会抬头把胸口对到画面中间
+  const pd = project(partner.x, partner.y).depth, lean = hands.raise * hands.raise * (3 - 2 * hands.raise);
+  const chestUp = pd > 0.3 ? (PARTNER_H * (1 - TARGET_V) - 0.5) * SCALE / pd : 0;
+  horizon = H / 2 + view.bob + view.kick + lean * chestUp;
+  drawWalls();
+  const sprites = watchers.map(w => {
+    const k = KINDS[w.kind];
+    let tex, flip = false;
+    if (WT[w.kind]) { const set = WT[w.kind]; tex = w.seeing ? set.alert : (w.awake || !set.down) ? set.front : set.down; }
+    else {
+      const rel = Math.abs(wrapAngle(Math.atan2(player.y - w.y, player.x - w.x) - w.a));   // 他的朝向和"正对着你"差多少
+      const step = w.moving ? 1 + Math.floor(state.time * 3.4 + w.x + w.y) % 2 : 0;
+      if (w.seeing) tex = personTex(w.kind, 'alert', 0);
+      else if (w.behavior === 'glance') tex = personTex(w.kind, w.awake ? 'front' : 'back', 0);
+      else if (rel < 0.75) tex = personTex(w.kind, 'front', step);
+      else if (rel > 2.4) tex = personTex(w.kind, 'back', step);
+      else { tex = personTex(w.kind, 'side', step); flip = Math.sin(w.a - player.a) < 0; }   // 他在屏幕上是朝左走还是朝右走
+    }
+    return { d: dist(w, player), w, tex, flip, ww: k.w, wh: k.h, x: w.x, y: w.y, lift: w.moving ? Math.abs(Math.sin(state.time * 7 + w.x)) * 0.012 : 0 };
+  });
+  // 搭档的表情：刚被挤 → react；有人在看 → nervous；过关 → happy；否则平时的样子，偶尔眨眼
+  const expr = celebrate ? (celebrate.t < 1.2 ? 'react' : 'happy')
+    : state.sucking || state.time - state.lastSqueeze < 0.32 ? 'react' : state.seen ? 'nervous' : (state.time % 3.4 < 0.13 ? 'blink' : 'idle');
+  sprites.push({ d: dist(partner, player), tex: texPartner[expr], ww: PARTNER_W, wh: PARTNER_H, x: partner.x, y: partner.y, isPartner: true });
+  for (const o of level.decor) sprites.push({ d: dist(o, player), tex: DECOR_TEX[o.tex], ww: o.w, wh: o.h, x: o.x, y: o.y });
+  sprites.sort((a, b) => b.d - a.d);
+  let pp = null;
+  for (const s of sprites) {
+    const r = drawSprite(s.tex, s.x, s.y, s.ww, s.wh, s.lift || 0, s.flip);
+    if (s.isPartner) pp = r;
+    else if (r && r.visible && s.w) {
+      if (s.w.seeing) bubble(r, '!', RED);
+      else if (s.w.phase === 'warn' || s.w.mode === 'investigate' || s.w.mode === 'look') bubble(r, '?', ORANGE);
+    }
+  }
+  const aim = aimInfo();
+  drawTargetsAndHands(pp, aim);
+  drawGrain();
+  if (celebrate || z > 0.5) return;                             // 庆祝时、凑上去吸的时候，不画准星和小地图
+  drawCrosshair(aim);
+  drawOffscreenAlerts();
+  drawMinimap();
+  drawTouchUi();
+}
+function render() {                                             // 吸的时候镜头凑到搭档胸前，四周暗下来
+  const s0 = state.suck || 0, z = s0 * s0 * (3 - 2 * s0), px = player.x, py = player.y;
+  if (z > 0) {
+    const d = dist(player, partner), k = d > 0.5 ? z * (d - 0.5) / d : 0;
+    player.x += (partner.x - px) * k; player.y += (partner.y - py) * k;
+  }
+  renderScene(z);
+  player.x = px; player.y = py;
+  if (z > 0 && !celebrate) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, H * 0.78);
+    g.addColorStop(0, 'rgba(14,22,96,0)'); g.addColorStop(1, `rgba(14,22,96,${0.78 * z})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+}
+
+/* ───────────────────────── 过关庆祝：左右各喷出一条银河 ─────────────────────────
+   每颗"星"先从目标点沿抛物线喷出去，再落到一条对数螺旋臂上跟着旋转。左右两个星系镜像。 */
+const CELEBRATE_SECS = 6.4, STARS_PER_SIDE = 700, STREAM_PER_SIDE = 110;
+const STAR_COLORS = ['255,255,255', '255,255,255', '255,255,255', '251,212,107', '176,198,255', '240,103,76'];   // 白为主，掺一点黄、浅蓝、珊瑚
+function startCelebration() {
+  const o = lastTargets && lastTargets.L ? lastTargets : { L: { x: W / 2 - 80, y: H / 2 }, R: { x: W / 2 + 80, y: H / 2 } };
+  const parts = [], streams = [];
+  for (const s of ['L', 'R']) {
+    const sign = s === 'L' ? -1 : 1;
+    for (let i = 0; i < STARS_PER_SIDE; i++) {
+      const core = Math.random() < 0.22;                        // 两成的星聚在星系核心
+      const r = core ? Math.pow(Math.random(), 2) * 30 : 20 + Math.pow(Math.random(), 0.8) * 150;
+      parts.push({
+        sign, ox: o[s].x, oy: o[s].y, cx: W / 2 + sign * W * 0.27, cy: H * 0.34, tilt: sign * 0.38, r,
+        theta: (i % 2) * Math.PI + Math.log(1 + r / 14) * 2.4 + (Math.random() - 0.5) * (core ? 6.28 : 0.55),
+        emit: Math.random() * 2.4, dur: 1.3 + Math.random() * 0.9,
+        jx: sign * (80 + Math.random() * 170), jy: -(150 + Math.random() * 210),
+        size: core ? 1 + Math.random() * 1.5 : 0.8 + Math.random() * 2.1,
+        color: STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)], tw: Math.random() * 6.28,
+      });
+    }
+    for (let i = 0; i < STREAM_PER_SIDE; i++) streams.push({     // 持续的奶柱：一串小点沿同一条弧线流进星系核心
+      sign, ox: o[s].x, oy: o[s].y, cx: W / 2 + sign * W * 0.27, cy: H * 0.34,
+      phase: Math.random(), wob: Math.random() * 6.28, spread: (Math.random() - 0.5) * 2, size: 1.1 + Math.random() * 1.6,
+    });
+  }
+  celebrate = { t: 0, parts, streams };
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip(f, 0.2, 'triangle', 0.1), i * 120));
+}
+function drawCelebration() {
+  const t = celebrate.t;
+  ctx.fillStyle = `rgba(14,22,96,${0.9 * clamp(t / 0.6, 0, 1)})`; ctx.fillRect(0, 0, W, H);   // 天暗成深钴蓝，星星才看得见
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const flow = clamp(t / 0.35, 0, 1);
+  for (const p of celebrate.streams) {
+    if (t < p.phase * 0.7) continue;                            // 开头一股一股地喷出来
+    const k = (t * 0.6 + p.phase) % 1, u = 1 - k;
+    const qx = p.ox + p.sign * 70, qy = p.oy - 250;             // 弧线的最高点
+    const wide = p.spread * (3 + 16 * k);                       // 离得越远散得越开
+    const x = u * u * p.ox + 2 * u * k * qx + k * k * p.cx + wide * 0.6;
+    const y = u * u * p.oy + 2 * u * k * qy + k * k * p.cy + wide + Math.sin(p.wob + t * 7) * 2;
+    ctx.fillStyle = `rgba(255,255,255,${(flow * (1 - k * k * k) * 0.9).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(x, y, p.size * (1.5 - 0.6 * k), 0, 6.2832); ctx.fill();
+  }
+  const glow = clamp((t - 1.8) / 1.8, 0, 1);
+  if (glow > 0) for (const sign of [-1, 1]) {
+    const cx = W / 2 + sign * W * 0.27, cy = H * 0.34, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 110);
+    g.addColorStop(0, `rgba(210,222,255,${0.55 * glow})`); g.addColorStop(0.35, `rgba(140,165,255,${0.18 * glow})`); g.addColorStop(1, 'rgba(140,165,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(cx - 110, cy - 110, 220, 220);
+  }
+  for (const p of celebrate.parts) {
+    const a = t - p.emit; if (a <= 0) continue;
+    const k = clamp(a / p.dur, 0, 1), e = 1 - Math.pow(1 - k, 3), u = 1 - e;
+    const rot = p.sign * (p.theta + t * (0.45 + 24 / (p.r + 30)));   // 越靠近核心转得越快
+    const ex = Math.cos(rot) * p.r, ey = Math.sin(rot) * p.r * 0.5, ct = Math.cos(p.tilt), st = Math.sin(p.tilt);
+    const fx = p.cx + ex * ct - ey * st, fy = p.cy + ex * st + ey * ct;
+    const x = u * u * p.ox + 2 * u * e * (p.ox + p.jx) + e * e * fx;
+    const y = u * u * p.oy + 2 * u * e * (p.oy + p.jy) + e * e * fy;
+    const alpha = clamp(a / 0.12, 0, 1) * (0.65 + 0.35 * Math.sin(t * 5 + p.tw));
+    ctx.fillStyle = `rgba(${p.color},${alpha.toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(x, y, p.size * (1.7 - 0.7 * k), 0, 6.2832); ctx.fill();
+  }
+  ctx.restore();
+  const cap = clamp((t - 3.8) / 0.6, 0, 1);
+  if (cap > 0 && state.mode === 'celebrate') {
+    ctx.globalAlpha = cap; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    ctx.font = `900 34px ${FONT}`; ctx.fillText('挤出了两条银河', W / 2, H - 92);
+    ctx.font = `500 14px ${FONT}`; ctx.fillText('点一下或按回车继续', W / 2, H - 62);
+    ctx.globalAlpha = 1;
+  }
+}
+function tickCelebration(dt) {
+  if (!celebrate) return;
+  celebrate.t += dt;
+  hands.raise = Math.max(0, hands.raise - dt * 3);              // 手让开，别挡着
+  if (state.mode === 'celebrate' && celebrate.t > CELEBRATE_SECS) endCelebration();
+}
+
+/* ───────────────────────── 设定图（展示用）─────────────────────────
+   控制台里 __game.debug.sheet = 'builds' 四种体型 / 'faces' 五种表情 / 'cast' 全部路人 / 'looks' 几套换装 */
+const sheetCache = {};
+const lookTex = (lk, expr) => { const key = JSON.stringify(lk) + expr; return sheetCache[key] || (sheetCache[key] = makeTex(300, 480, g => drawPartner(g, lk, expr))); };
+function drawSheet(kind) {
+  const pal = LEVELS[0].palette;
+  ctx.fillStyle = pal.sky; ctx.fillRect(0, 0, W, H);
+  for (const [x, w, h, c] of [[150, 300, 430, CORAL], [470, 250, 330, ORANGE], [790, 330, 470, SUN], [1010, 200, 300, CORAL]]) {
+    ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - w / 2, 500); ctx.lineTo(x - w / 2, 500 - h + w / 2); ctx.arc(x, 500 - h + w / 2, w / 2, Math.PI, 0); ctx.lineTo(x + w / 2, 500); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = pal.floor; ctx.fillRect(0, 500, W, 100);
+  ctx.strokeStyle = BLUE; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [x, y, k] of [[450, 70, 'loops'], [905, 60, 'spark'], [260, 50, 'squig']]) { ctx.save(); ctx.translate(x, y); ctx.stroke(SKY_PATHS[k]); ctx.restore(); }
+  const tag = (text, sub, x, y) => {
+    ctx.font = `900 20px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 24;
+    ctx.fillStyle = BLUE; ctx.fillRect(x - w / 2, y, w, 30); ctx.fillStyle = '#fff'; ctx.fillText(text, x, y + 16);
+    if (sub) { ctx.font = `700 13px ${FONT}`; ctx.fillStyle = BLUE; ctx.fillText(sub, x, y + 46); }
+    ctx.textBaseline = 'alphabetic';
+  };
+  if (kind === 'faces') {
+    const names = { idle: '平时', blink: '眨眼', react: '被挤的一瞬间', nervous: '有人在看', happy: '过关' };
+    EXPRS.forEach((e, i) => { const x = 106 + i * 187; ctx.drawImage(texPartner[e], 100, 0, 400, 420, x - 115, 150, 230, 242); tag(names[e], '', x, 420); });
+  } else if (kind === 'cast') {
+    const cast = [['bucket', 'front'], ['cap', 'front'], ['bob', 'front'], ['librarian', 'front'], ['guard', 'front'], ['gym', 'front'], ['coach', 'alert']];
+    cast.forEach(([k, m], i) => { const x = 78 + i * 114; ctx.drawImage(personTex(k, m, 0), x - 80, 106, 160, 384); tag(m === 'alert' ? '看到你了' : m === 'back' ? '背面' : KINDS[k].tag, '', x, 512); });
+    ctx.drawImage(WT.reader.front, 742, 316, 190, 190); ctx.drawImage(WT.camera.front, 866, 96, 132, 396);
+  } else if (kind === 'walk') {
+    const frames = [['front', 1], ['front', 2], ['side', 0], ['side', 1], ['side', 2], ['back', 1]], names = ['正面 · 迈左脚', '正面 · 迈右脚', '侧面 · 站', '侧面 · 迈步', '侧面 · 交错', '背面'];
+    frames.forEach(([m, st], i) => { const x = 92 + i * 155; ctx.drawImage(personTex(i % 2 ? 'bob' : 'bucket', m, st), x - 80, 106, 160, 384); tag(names[i], '', x, 512); });
+  } else if (kind === 'looks') {
+    const looks = [
+      { build: 'lean', hair: 'long', beard: 'none', shorts: 'bands', acc: 'headband' }, { build: 'athletic', hair: 'curly', beard: 'mustache', shorts: 'white', acc: 'chain' },
+      { build: 'bulky', hair: 'buzz', beard: 'none', shorts: 'stripe', acc: 'cap' }, { build: 'bear', hair: 'bald', beard: 'beard', shorts: 'dots', acc: 'wristband' },
+    ];
+    const label = lk => WARDROBE.slice(1).map(([key, , , names]) => names[lk[key]]).filter(n => n !== '无').join(' · ');
+    looks.forEach((lk, i) => { const x = 126 + i * 236; ctx.drawImage(lookTex(lk, i === 1 ? 'happy' : 'idle'), x - 134, 64, 269, 430); tag(BUILDS[lk.build].name, label(lk), x, 512); });
+  } else {
+    Object.keys(BUILDS).forEach((k, i) => { const x = 126 + i * 236; ctx.drawImage(lookTex({ ...look, build: k }, 'idle'), x - 134, 64, 269, 430); tag(BUILDS[k].name, BUILDS[k].note, x, 512); });
+  }
+  drawGrain();
+}
+
+/* ───────────────────────── 声音：浏览器自带 Web Audio，不需要音频文件 ───────────────────────── */
+let actx = null, muted = false;
+function audio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); return actx; } catch (_) { return null; } }
+function blip(freq, dur, type, vol) {
+  if (muted) return;
+  const ac = audio(); if (!ac) return;
+  try {
+    const t0 = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t0); o.frequency.exponentialRampToValueAtTime(freq * 0.6, t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + dur);
+  } catch (_) { /* 没有声音也不影响玩 */ }
+}
+// 搭档的声音：一声往上扬的"嗯"。声音槽越接近红线，起音越高、扬得越多、带的颤音越明显
+function voice(side, r) {
+  if (muted) return;
+  const ac = audio(); if (!ac) return;
+  try {
+    const heat = clamp(state.noise / noiseLimit(), 0, 1.3), t0 = ac.currentTime, dur = 0.16 + 0.1 * heat;
+    const base = (side === 'L' ? 190 : 205) + 260 * heat;
+    const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(base, t0); o.frequency.linearRampToValueAtTime(base * (1.12 + 0.25 * heat), t0 + dur);
+    lfo.frequency.value = 9 + 8 * heat; lg.gain.value = 4 + 14 * heat; lfo.connect(lg); lg.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.05 + 0.07 * r + 0.04 * heat, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g); g.connect(ac.destination); o.start(t0); lfo.start(t0); o.stop(t0 + dur); lfo.stop(t0 + dur);
+  } catch (_) { /* 没有声音也不影响玩 */ }
+}
+
+/* ───────────────────────── HUD ───────────────────────── */
+function updateHud() {
+  const fillH = 88 * state.milk / level.goal;                   // 瓶身内部高 88，从瓶底 y=100 往上涨
+  $('bottleFill').setAttribute('y', 100 - fillH); $('bottleFill').setAttribute('height', fillH);
+  $('milkNum').innerHTML = `${Math.floor(state.milk || 0)}<small> / ${level.goal} ml</small>`;
+  $('combo').textContent = state.combo > 0 ? `连击 ×${(1 + state.combo * T.comboStep).toFixed(1)}` : '';
+  $('susFill').style.width = (state.sus || 0) + '%';
+  $('susPct').textContent = Math.round(state.sus || 0) + '%';
+  const over = state.noise >= noiseLimit();
+  $('noiseFill').style.width = (state.noise || 0) + '%'; $('noiseFill').style.background = over ? RED : BLUE;
+  $('noiseTick').style.left = `calc(${noiseLimit()}% - 1.5px)`;
+  $('noiseNote').textContent = over ? '太大声了！' : '过红线会被听到'; $('noiseNote').style.color = over ? RED : BLUE;
+  $('meta').textContent = `第 ${levelIndex + 1} 关 · ${level.name} · ${fmtTime(state.time || 0)}`;
+  stage.classList.toggle('celebrating', !!celebrate);
+  const risky = state.active || state.handsUp, playing = state.mode === 'playing';
+  $('alert').style.display = playing && state.seen && !state.sucking ? 'flex' : 'none';   // 凑上去吸的时候看不到这条提示
+  $('hint').textContent = touch.used ? `左半屏拖动走路 · 右半屏拖动转头 · 点一下挤${canSuck() ? ' · 按住吸按钮' : ''}` : `WASD 走路 · 鼠标转头 · 左键挤${canSuck() ? ' · 按住右键吸' : ''}`;
+  $('alert').textContent = risky ? '有人在看 · 把手放下' : '有人在看';
+  stage.classList.toggle('danger', playing && state.seen && risky && !state.sucking);
+}
+
+/* ───────────────────────── 菜单：等级、选关、换装、结算 ───────────────────────── */
+const best = store.get('best-v1', {});
+const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+let menuKind = 'menu';
+function refreshLocks() {                                       // 按等级把换装的行和关卡按钮锁上／打开
+  WARDROBE.forEach(([key, , , names]) => {
+    const open = unlocked(key), row = $('row-' + key);
+    $('look-' + key).textContent = open ? names[look[key]] : `Lv ${lockLevel[key]} 解锁`;
+    row.classList.toggle('locked', !open); row.querySelectorAll('button').forEach(b => { b.disabled = !open; });
+  });
+  $('unlockAll').textContent = save.unlockAll ? '已全部解锁 · 点此恢复按等级解锁' : '试玩：全部解锁';
+  document.querySelectorAll('#levels .lv').forEach((el, i) => {
+    const open = levelOpen(i), s = save.stars[LEVELS[i].name] || 0, name = LEVELS[i].name;
+    el.classList.toggle('on', i === levelIndex); el.classList.toggle('locked', !open); el.disabled = !open;
+    el.querySelector('span').textContent = !open ? '先过上一关' : s ? `${starText(s)} · 最佳 ${fmtTime(best[name] || 0)}` : `目标 ${LEVELS[i].goal} ml`;
+  });
+  const lv = playerLevel(), next = UNLOCKS.find(([l]) => l > lv);
+  $('rank').textContent = `Lv ${lv} · ★ ${totalStars()} / ${LEVELS.length * 3}` + (save.unlockAll ? ' · 试玩模式，全部解锁' : next ? ` · Lv ${next[0]} 解锁${next[1]}` : ' · 已全部解锁');
+}
+function showMenu(kind) {
+  menuKind = kind;
+  const ov = $('overlay'); ov.style.display = 'flex'; ov.classList.toggle('night', kind === 'won');
+  let title = '偷偷挤奶', body = level.intro, list = [], btn = '开始';
+  if (kind === 'menu') {
+    list = ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 走路，搭档会跟着你；移动鼠标转头',
+      '左键／触控板按下：挤一次。准星偏左挤左边，偏右挤右边，左右交替出得多',
+      '别在有人看着的时候抬着手；也别挤得太急，声音过红线会把人引来'];
+    if (canSuck()) list.push('<b>嘴吸</b>：贴近后按住右键或 <kbd>F</kbd>。出得快，但凑上去就看不到周围，声音也涨得快');
+  } else if (kind === 'won') {
+    const next = LEVELS[levelIndex + 1], r = state.result, ok = b => b ? '✓' : '✗';
+    title = '挤满了'; body = `${level.name}过关，没人发现。`; btn = next ? `下一关：${next.name}` : '再来一次';
+    list = [`<span class="stars">${starText(r.n)}</span> 过关 ✓ · 怀疑度没过半 ${ok(r.crit[1])} · ${fmtTime(level.par)} 内完成 ${ok(r.crit[2])}`,
+      `用时 <b>${fmtTime(state.time)}</b> · 最高怀疑度 <b>${Math.round(state.peakSus)}%</b> · 被听到 <b>${state.alarms}</b> 次`];
+    if (r.lvAfter > r.lvBefore) list.push(`升到 <b>Lv ${r.lvAfter}</b>` + UNLOCKS.filter(([l]) => l > r.lvBefore && l <= r.lvAfter).map(([, what]) => `，解锁${what}`).join(''));
+  } else {
+    title = '被发现了'; body = '有人看着的时候手还没放下。'; btn = '重来';
+    list = [`挤到 <b>${Math.floor(state.milk)} / ${level.goal} ml</b>`, `用时 <b>${fmtTime(state.time)}</b>`];
+  }
+  $('ovTitle').textContent = title; $('ovBody').textContent = body;
+  $('ovList').innerHTML = list.map(l => `<li>${l}</li>`).join('');
+  $('ovBtn').textContent = btn; $('ovBtn').dataset.action = kind === 'won' && LEVELS[levelIndex + 1] ? 'next' : 'start';
+  refreshLocks();
+}
+function start() { reset(); celebrate = null; state.mode = 'playing'; $('overlay').style.display = 'none'; stage.focus(); }
+function finish(won) {
+  if (won) {                                                    // 过关：算星星、记最佳时间，先放银河，再出结算
+    const t = Math.floor(state.time), crit = [true, state.peakSus < 50, state.time <= level.par], n = crit.filter(Boolean).length;
+    if (best[level.name] == null || t < best[level.name]) { best[level.name] = t; store.set('best-v1', best); }
+    const lvBefore = playerLevel();
+    if (n > (save.stars[level.name] || 0)) { save.stars[level.name] = n; store.set('save-v1', save); }
+    state.result = { crit, n, lvBefore, lvAfter: playerLevel() };
+    state.mode = 'celebrate'; startCelebration(); return;
+  }
+  state.mode = 'lost';
+  if (document.exitPointerLock) document.exitPointerLock();
+  showMenu('lost');
+}
+function endCelebration() {
+  state.mode = 'won';
+  if (document.exitPointerLock) document.exitPointerLock();
+  showMenu('won');
+}
+$('ovBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  if (e.currentTarget.dataset.action === 'next') setLevel(levelIndex + 1);
+  start(); lockPointer();
+});
+$('overlay').addEventListener('mousedown', e => e.stopPropagation());
+
+LEVELS.forEach((lv, i) => {                                     // 选关按钮
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'lv';
+  const name = document.createElement('b'), sub = document.createElement('span');
+  name.textContent = `${i + 1} · ${lv.name}`; b.append(name, sub);
+  b.addEventListener('click', e => { e.stopPropagation(); if (!levelOpen(i)) return; setLevel(i); reset(); celebrate = null; state.mode = 'menu'; showMenu('menu'); });
+  $('levels').append(b);
+});
+
+// 换装：每一行是"◀ 当前选项 ▶"，改完立刻重画搭档的全部表情贴图
+function refreshLook() {
+  rebuildPartner(); store.set('look-v1', look);
+  const pv = $('lookPreview').getContext('2d'); pv.clearRect(0, 0, 252, 404); pv.drawImage(texPartner.idle, 0, 0, 600, 960, 0, 0, 252, 404);
+  $('lookNote').textContent = BUILDS[look.build].note;
+  refreshLocks();
+}
+for (const [key, label, opts] of WARDROBE) {
+  const row = document.createElement('div'); row.className = 'cyc'; row.id = 'row-' + key;
+  const k = document.createElement('span'); k.className = 'k'; k.textContent = label;
+  const v = document.createElement('span'); v.className = 'v'; v.id = 'look-' + key;
+  const mk = (txt, step) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.setAttribute('aria-label', `${label} ${step > 0 ? '下一个' : '上一个'}`);
+    b.addEventListener('click', e => { e.stopPropagation(); if (!unlocked(key)) return; look[key] = opts[(opts.indexOf(look[key]) + step + opts.length) % opts.length]; refreshLook(); });
+    return b;
+  };
+  row.append(k, mk('◀', -1), v, mk('▶', 1)); $('lookRows').append(row);
+}
+{ const note = document.createElement('div'); note.id = 'lookNote'; $('lookRows').append(note); }
+{ const saved = store.get('look-v1', null); if (saved) for (const [key, , opts] of WARDROBE) if (opts.includes(saved[key]) && unlocked(key)) look[key] = saved[key]; }
+$('unlockAll').addEventListener('click', e => {                 // 试玩开关：不想一关关打，就全部解锁
+  e.stopPropagation(); save.unlockAll = !save.unlockAll; store.set('save-v1', save); showMenu(menuKind);
+});
+refreshLook();
+
+/* ───────────────────────── 调手感面板：拖滑杆立刻生效，数值存在浏览器本地 ───────────────────────── */
+const TUNE_SPEC = [
+  ['mouseSens', '鼠标灵敏度', 0.0008, 0.006, 0.0002],
+  ['playerSpeed', '走路速度', 1.5, 4.5, 0.1],
+  ['accel', '起步／刹车快慢', 4, 30, 1],
+  ['baseYield', '单次出奶 ml', 4, 24, 1],
+  ['reserveRegen', '存量每秒回升', 0.1, 1, 0.05],
+  ['activeLinger', '挤完手停留 秒', 0.2, 2, 0.1],
+  ['susUp', '挤时被看 +%/秒', 10, 100, 5],
+  ['susReady', '抬手被看 +%/秒', 0, 40, 1],
+  ['susDown', '怀疑度回落 %/秒', 2, 30, 1],
+  ['noisePerSqueeze', '每挤一下的声音', 2, 20, 1],
+  ['noiseDecay', '声音回落 /秒', 3, 30, 1],
+  ['hearRange', '听到声音的距离 格', 2, 14, 0.5],
+  ['suckFlow', '吸：每秒出奶 ml', 10, 80, 2],
+  ['suckNoise', '吸：每秒涨声音', 5, 50, 1],
+  ['speedMul', '路人速度 ×', 0.5, 2, 0.05],
+  ['rangeMul', '路人视距 ×', 0.4, 2, 0.05],
+  ['fovMul', '路人视角 ×', 0.4, 2, 0.05],
+];
+const fmtNum = v => Math.abs(v) < 0.01 ? v.toFixed(4) : (Number.isInteger(v) ? String(v) : v.toFixed(2));
+const changedTuning = () => { const o = {}; for (const [k] of TUNE_SPEC) if (T[k] !== DEFAULTS[k]) o[k] = T[k]; return o; };
+function saveTuning() {
+  const c = changedTuning(); store.set('tuning-v2', c);
+  $('tuneOut').value = Object.keys(c).length ? JSON.stringify(c) : '（还没有改动）';
+}
+function buildTune() {
+  const box = $('tuneRows'); box.innerHTML = '';
+  for (const [k, label, min, max, step] of TUNE_SPEC) {
+    const row = document.createElement('label'); row.className = 'trow';
+    const name = document.createElement('span'); name.textContent = label;
+    const inp = document.createElement('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = T[k];
+    const val = document.createElement('output'); val.textContent = fmtNum(T[k]);
+    inp.addEventListener('input', () => { T[k] = parseFloat(inp.value); val.textContent = fmtNum(T[k]); saveTuning(); });
+    row.append(name, inp, val); box.append(row);
+  }
+  saveTuning();
+}
+function toggleTune() {
+  const el = $('tune'); el.hidden = !el.hidden;
+  if (!el.hidden && document.exitPointerLock) document.exitPointerLock();
+}
+{ const s = store.get('tuning-v2', {}); for (const [k] of TUNE_SPEC) if (typeof s[k] === 'number') T[k] = s[k]; }
+$('tuneBtn').addEventListener('click', toggleTune);
+$('tuneReset').addEventListener('click', () => { Object.assign(T, DEFAULTS); buildTune(); });
+buildTune();
+
+/* ───────────────────────── 启动与主循环 ───────────────────────── */
+const fitUi = () => stage.style.setProperty('--s', stage.clientWidth / W);
+if (window.ResizeObserver) new ResizeObserver(fitUi).observe(stage);
+addEventListener('resize', fitUi); fitUi();
+
+setLevel(store.get('level-v1', 0));
+reset();
+showMenu('menu');
+
+const debug = { paused: false, sheet: null };                   // 控制台：__game.debug.paused = true 定格；debug.sheet = 'builds' 等看设定图
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!debug.paused) { update(dt); tickCelebration(dt); }
+  if (debug.sheet) drawSheet(debug.sheet);
+  else { render(); if (celebrate) drawCelebration(); }
+  updateHud();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// 调试钩子：在控制台里可以直接改状态、单步推进
+window.__game = { state, T, LEVELS, BUILDS, KINDS, look, debug,
+  get level() { return level; }, get levelIndex() { return levelIndex; }, get player() { return player; }, get partner() { return partner; },
+  get watchers() { return watchers; }, get celebrate() { return celebrate; },
+  setLevel, reset, start, showMenu, update, render, updateHud, trySqueeze, aimInfo, sees, hear, raiseAlarm, spawnWatcher,
+  refreshLook, refreshLocks, tickCelebration, drawCelebration, endCelebration, drawSheet, findPath, save, playerLevel, totalStars, canSuck, store, touch, personTex, noiseLimit, arriveAtStation };
+})();
+</script>
+</body>
+</html>

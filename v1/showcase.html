@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>偷偷挤奶 · 产品一览</title>
+<style>
+  :root { --blue:#2340C8; --blue-d:#1C36AE; --coral:#F0674C; --orange:#F59B3D; --yellow:#F8C24A; --sun:#FBD46B; --cream:#FFF4DF; --paper:#FFFBF2; --red:#E5222A; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--cream); color:var(--blue);
+    font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif; font-size:17px; line-height:1.75; }
+  img { display:block; width:100%; height:auto; border:3px solid var(--blue); border-radius:14px; background:#fff; }
+  a { color:inherit; }
+  .wrap { width:min(1120px, 100% - 40px); margin:0 auto; }
+  section { padding:72px 0; scroll-margin-top:44px; }         /* 跳转时别被顶部导航挡住标题 */
+  .tag { display:inline-block; background:var(--blue); color:#fff; font-size:13px; font-weight:900; letter-spacing:.12em; padding:2px 10px 3px; }
+  h2 { margin:14px 0 10px; font-size:clamp(30px, 4.4vw, 46px); line-height:1.15; font-weight:900; letter-spacing:-.02em; text-wrap:balance; }
+  h3 { margin:0 0 4px; font-size:21px; line-height:1.3; font-weight:900; }
+  p { margin:0; }
+  .lead { font-size:19px; max-width:38em; }
+  .muted { opacity:.78; }
+  b, strong { font-weight:900; }
+
+  /* 开头 */
+  .hero { position:relative; overflow:hidden; background:var(--yellow); padding:0; border-bottom:3px solid var(--blue); }
+  .hero .arch { position:absolute; bottom:0; border-radius:999px 999px 0 0; }
+  /* 色块放在右边图片后面；左边文字压在黄色和浅黄上，保证蓝字看得清 */
+  .hero .a1 { right:22%; width:400px; height:520px; background:var(--coral); }
+  .hero .a2 { right:-70px; width:340px; height:380px; background:var(--orange); }
+  .hero .a3 { left:-140px; width:460px; height:400px; background:var(--sun); }
+  .hero .wrap { position:relative; display:grid; grid-template-columns:minmax(0, 0.9fr) minmax(0, 1.1fr); gap:44px; align-items:center; padding:76px 0 68px; }
+  .title { display:inline-block; margin:16px 0 22px; padding:8px 26px 16px; background:var(--blue); color:#fff; font-size:clamp(52px, 8vw, 96px); line-height:1.05; font-weight:900; letter-spacing:-.03em;
+    box-shadow:10px 10px 0 var(--yellow), 10px 10px 0 3px var(--blue); }
+  .hero p { font-size:21px; line-height:1.6; font-weight:700; max-width:20em; }
+  .facts { display:flex; flex-wrap:wrap; gap:8px; margin:22px 0 26px; padding:0; list-style:none; }
+  .facts li { background:#fff; border:3px solid var(--blue); border-radius:999px; padding:3px 14px; font-size:14px; font-weight:900; }
+  .cta { display:inline-block; background:var(--blue); color:#fff; text-decoration:none; font-weight:900; font-size:19px; padding:14px 30px; border:3px solid var(--blue); border-radius:12px; box-shadow:6px 6px 0 #fff; }
+  .cta:hover { background:var(--blue-d); }
+  .cta:focus-visible, nav a:focus-visible { outline:3px solid var(--red); outline-offset:3px; }
+  .hero img { box-shadow:12px 12px 0 var(--blue); }
+  nav { position:sticky; top:0; z-index:5; background:var(--blue); }
+  nav .wrap { display:flex; gap:22px; overflow-x:auto; padding:10px 0; white-space:nowrap; }
+  nav a { color:#fff; text-decoration:none; font-size:14px; font-weight:700; }
+  nav a:hover { text-decoration:underline; }
+
+  /* 三条槽 */
+  .trio { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:18px; margin-top:30px; }
+  .card { background:var(--paper); border:3px solid var(--blue); border-radius:14px; padding:20px 22px; }
+  .card .k { font-size:13px; font-weight:900; letter-spacing:.12em; }
+  .card.risk .k, .card.risk h3 { color:var(--red); }
+  .split { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:36px; align-items:center; margin-top:34px; }
+  .split.wide-img { grid-template-columns:minmax(0, 1.25fr) minmax(0, 0.75fr); }
+  ul.points { margin:14px 0 0; padding:0; list-style:none; display:grid; gap:10px; }
+  ul.points li { padding-left:22px; position:relative; }
+  ul.points li::before { content:""; position:absolute; left:0; top:.62em; width:11px; height:11px; border-radius:50%; background:var(--coral); border:2.5px solid var(--blue); }
+
+  /* 场景 */
+  .scenes { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:26px; margin-top:32px; }
+  .scene figure { margin:0; }
+  .scene .meta { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:14px 0 2px; }
+  .scene .goal { font-size:14px; font-weight:900; white-space:nowrap; }
+  .scene .rule { font-size:15.5px; }
+  .scene .rule b { color:var(--red); }
+
+  .band { background:var(--blue); color:#fff; }
+  .band .tag { background:#fff; color:var(--blue); }
+  .band img { border-color:#fff; }
+  .band .card { background:var(--blue-d); border-color:#fff; color:#fff; }
+  .band .scene .rule b { color:var(--sun); }                  /* 蓝底上红字看不清，改成浅黄 */
+  .band th, .band td { border-bottom-color:rgba(255,255,255,.55); }
+
+  table { width:100%; border-collapse:collapse; margin-top:22px; font-size:15.5px; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:2px solid var(--blue); vertical-align:top; }
+  th { font-size:13px; letter-spacing:.1em; font-weight:900; }
+  td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tablewrap { overflow-x:auto; }
+
+  .steps { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px; margin-top:28px; counter-reset:s; }
+  .steps .card { position:relative; padding-top:44px; }
+  .steps .card::before { counter-increment:s; content:"Lv " counter(s); position:absolute; left:18px; top:14px; background:var(--blue); color:#fff; font-size:13px; font-weight:900; padding:1px 9px 2px; }
+
+  .status { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:22px; margin-top:28px; }
+  .status .card.no { border-style:dashed; }
+  footer { padding:36px 0 60px; font-size:14px; }
+
+  @media (max-width: 860px) {
+    .hero .wrap, .split, .split.wide-img, .scenes, .status { grid-template-columns:minmax(0, 1fr); }
+    .trio, .steps { grid-template-columns:minmax(0, 1fr); }
+    section { padding:52px 0; }
+    .hero .wrap { padding:48px 0 44px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="arch a1"></div><div class="arch a2"></div><div class="arch a3"></div>
+  <div class="wrap">
+    <div>
+      <span class="tag">网页小游戏 · 可玩 DEMO · V1</span>
+      <h1 class="title">偷偷挤奶</h1>
+      <p>第一人称潜行。带着搭档躲开路人的视线，趁没人注意，把瓶子挤满。</p>
+      <ul class="facts">
+        <li>5 个场景</li><li>8 种路人</li><li>4 种体型 × 换装</li><li>2 种手法</li><li>浏览器直接玩</li>
+      </ul>
+      <a class="cta" href="index.html">打开 Demo</a>
+    </div>
+    <img src="shots/08-mall-squeeze.png" alt="商场里贴近搭档挤的一瞬间：搭档脸红张嘴，背景是带模特的橱窗和促销立牌">
+  </div>
+</header>
+
+<nav aria-label="页内导航">
+  <div class="wrap">
+    <a href="#loop">一局在权衡什么</a><a href="#scenes">五个场景</a><a href="#cast">路人</a><a href="#partner">搭档</a><a href="#growth">成长</a><a href="#payoff">过关</a><a href="#status">现在到哪了</a>
+  </div>
+</nav>
+
+<main>
+<section id="loop">
+  <div class="wrap">
+    <span class="tag">核心玩法</span>
+    <h2>每一秒都在三条槽之间做选择</h2>
+    <p class="lead">乐趣不在"挤"本身，而在"想多挤一下"和"怕被发现"之间的拉扯。视线逼你走位，声音逼你停手。</p>
+    <div class="trio">
+      <div class="card"><div class="k">进度</div><h3>奶量</h3><p>左键挤一次。左右各有独立存量，连挤同一边越挤越少，所以要左右交替，交替还有连击加成。挤满就过关。</p></div>
+      <div class="card risk"><div class="k">风险一</div><h3>怀疑度</h3><p>有人看得到你，而你的手还抬着，怀疑度就涨；正在挤的时候涨得最快。涨满即失败。墙和书架会挡住视线。</p></div>
+      <div class="card risk"><div class="k">风险二</div><h3>声音</h3><p>每挤一下搭档都会出声，越接近红线音调越高。过了红线，附近的人就算没看到也会绕路走过来查看。</p></div>
+    </div>
+    <div class="split wide-img">
+      <img src="shots/05-library-aisle.png" alt="图书馆书架之间的通道：管理员站在通道尽头看过来，搭档冒汗，嘴边有声波">
+      <div>
+        <h3>操作只有三样</h3>
+        <ul class="points">
+          <li><b>WASD</b> 在小地图里走，搭档会沿着你走过的路跟上来。</li>
+          <li><b>移动鼠标</b>转头；准星偏左挤左边，偏右挤右边。</li>
+          <li><b>左键</b>或触控板按下：挤一次。贴近并对准搭档时，双手会自动抬起，镜头自动抬到胸口。</li>
+        </ul>
+        <p class="muted" style="margin-top:14px">右下角的小地图画出每个人的视线锥，被墙挡住的部分不会画出来。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="scenes" class="band">
+  <div class="wrap">
+    <span class="tag">关卡</span>
+    <h2>五个场景，每个只加一条新规则</h2>
+    <p class="lead">每关有自己的配色、墙面和路人。旧规则全部保留，新规则逐关叠加。</p>
+    <div class="scenes">
+      <div class="scene"><figure><img src="shots/04-busstop-student.png" alt="公交车站：白色候车亭，下车的学生背着包走过，旁边是两块广告牌"></figure>
+        <div class="meta"><h3>1 · 公交车站</h3><span class="goal">目标 500 ml</span></div>
+        <p class="rule">一个路人绕场巡逻。<b>新规则：</b>每 20 秒公交到站，下车的人会穿过广场。</p></div>
+      <div class="scene"><figure><img src="shots/06-library-reading-area.png" alt="图书馆阅览区：抱着书的管理员、还书车、低头看书的读者头顶冒出问号"></figure>
+        <div class="meta"><h3>2 · 图书馆</h3><span class="goal">目标 800 ml</span></div>
+        <p class="rule">管理员巡逻，两个读者低头看书。<b>新规则：</b>声音红线只有平时的六成；读者抬头前头顶先冒问号。</p></div>
+      <div class="scene"><figure><img src="shots/07-mall-walk.png" alt="商场：珊瑚色天空下的条纹遮阳篷小卖亭，穿条纹长裙的顾客看过来"></figure>
+        <div class="meta"><h3>3 · 商场</h3><span class="goal">目标 1200 ml</span></div>
+        <p class="rule">两个顾客各走各的路线。<b>新规则：</b>中间有一个来回扫视的摄像头，店铺之间的凹口可以躲。</p></div>
+      <div class="scene"><figure><img src="shots/11-gym-floor.png" alt="健身房：钴蓝色天空，一整面镜子墙，跑步机上的人回头看，教练站在中间"></figure>
+        <div class="meta"><h3>4 · 健身房</h3><span class="goal">目标 1500 ml</span></div>
+        <p class="rule">教练和保安各走一圈。<b>新规则：</b>大家戴着耳机，声音很难被听到，但跑步机上的人会不停回头张望。</p></div>
+      <div class="scene"><figure><img src="shots/15-subway-station.png" alt="地铁车厢到站：车门打开，穿条纹长裙的乘客走进来，远处是巡视的保安"></figure>
+        <div class="meta"><h3>5 · 地铁</h3><span class="goal">目标 1800 ml</span></div>
+        <p class="rule">保安沿过道来回走，乘客低头看手机。<b>新规则：</b>每 20 秒到站，车一停声音红线降到一半，所有人抬头，还有人上下车。</p></div>
+      <div class="scene"><figure><img src="shots/16-walk-cycle.png" alt="路人的走路帧：正面迈左脚、迈右脚，侧面站立、迈步、交错，以及背面"></figure>
+        <div class="meta"><h3>路人会走路了</h3><span class="goal">正面 · 侧面 · 背面</span></div>
+        <p class="rule">每种路人都有正、侧、背三个朝向和走路的步伐，从你面前横着走过时看到的是侧面。</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="cast">
+  <div class="wrap">
+    <span class="tag">路人</span>
+    <h2>八种人，四种行为</h2>
+    <div class="split wide-img">
+      <img src="shots/03-bystanders.png" alt="路人阵容：路人、学生、顾客、管理员、保安、健身的人、教练，另有坐着的读者和摄像头，每个人的眼睛都被一块标签挡住">
+      <div>
+        <p>所有人的眼睛都被一块写着身份的标签挡住；他看到你的那一刻，标签变红，写着"看到了"。</p>
+        <ul class="points">
+          <li><b>巡逻</b>：按固定路线走，在某些点会停下来张望。</li>
+          <li><b>抬头</b>：读者、跑步的人大部分时间不看你，抬头前有问号预警。</li>
+          <li><b>扫视</b>：摄像头原地来回转，听不到声音。</li>
+          <li><b>查看</b>：听到声音的人会绕开墙走到声源，张望一会儿，再原路回去。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="partner" class="band">
+  <div class="wrap">
+    <span class="tag">搭档</span>
+    <h2>选体型是选玩法，其余随你打扮</h2>
+    <p class="lead">搭档是知情的同伙，会跟着你走。两个人一起瞒着路人，气氛是好笑而不是冒犯。</p>
+    <div class="split">
+      <img src="shots/02-partner-looks.png" alt="四套换装：精瘦配长发和发带，运动型配卷发小胡子白短裤，健美型配棒球帽，熊型配光头络腮胡波点短裤">
+      <img src="shots/09-expressions.png" alt="搭档的五种表情：平时、眨眼、被挤的一瞬间、有人在看、过关">
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>体型</th><th>单次出奶</th><th>回满速度</th><th>声音</th><th>适合</th></tr></thead>
+        <tbody>
+          <tr><td><b>精瘦</b></td><td class="num">× 0.8</td><td class="num">× 1.45</td><td class="num">× 0.85</td><td>图书馆这种怕吵的地方</td></tr>
+          <tr><td><b>运动型</b></td><td class="num">× 1.0</td><td class="num">× 1.0</td><td class="num">× 1.0</td><td>默认，各项均衡</td></tr>
+          <tr><td><b>健美型</b></td><td class="num">× 1.3</td><td class="num">× 0.72</td><td class="num">× 1.1</td><td>安全窗口短、要一次挤够的关</td></tr>
+          <tr><td><b>熊型</b></td><td class="num">× 1.5</td><td class="num">× 0.6</td><td class="num">× 1.25</td><td>健身房这种不怕吵的地方</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:14px">发型六种、胡子三种、短裤五种、配饰六种，都只影响外观。表情会随状态切换：平时、眨眼、被挤、有人在看、过关。</p>
+  </div>
+</section>
+
+<section id="growth">
+  <div class="wrap">
+    <span class="tag">成长</span>
+    <h2>星星换等级，等级换新东西</h2>
+    <p class="lead">每关最多三颗星：过关、怀疑度全程没过半、限时内完成。每两颗星升一级。</p>
+    <div class="steps">
+      <div class="card"><h3>起点</h3><p>公交车站、默认搭档、用手挤。</p></div>
+      <div class="card"><h3>体型和发型</h3><p>可以开始选搭档的身材。</p></div>
+      <div class="card"><h3>嘴吸</h3><p>第二种手法，高收益高风险。</p></div>
+      <div class="card"><h3>胡子、短裤、配饰</h3><p>换装全部打开。</p></div>
+    </div>
+    <div class="split">
+      <div>
+        <h3>新手法：嘴吸</h3>
+        <ul class="points">
+          <li>贴近后按住右键。持续出奶，大约是手挤的两倍，不用左右换边。</li>
+          <li>代价是镜头凑到胸前：小地图、准星和"有人在看"的提示都没了，只能听声音判断。</li>
+          <li>声音涨得更快；抬头也比松手慢 0.3 秒。</li>
+        </ul>
+      </div>
+      <img src="shots/13-mouth.png" alt="嘴吸视角：镜头凑到搭档胸前，四周暗下来，看不到小地图">
+    </div>
+    <div class="split">
+      <img src="shots/14-result-stars.png" alt="过关结算：三颗星，升到四级，解锁嘴吸和换装">
+      <img src="shots/01-menu.png" alt="开始界面：等级、四个关卡按钮（第四关未解锁）、换装面板里三行还锁着">
+    </div>
+    <p class="muted" style="margin-top:14px">不想一关关打的话，换装面板下面有"试玩：全部解锁"。</p>
+  </div>
+</section>
+
+<section id="payoff" class="band">
+  <div class="wrap">
+    <span class="tag">过关</span>
+    <h2>挤满的那一刻，左右各喷出一条银河</h2>
+    <div class="split wide-img">
+      <img src="shots/10-galaxies.png" alt="过关动画：天色暗成深钴蓝，搭档两侧各有一个旋转的螺旋星系，下方写着挤出了两条银河">
+      <div>
+        <p>天色暗下来，双手让开，两道白色弧线向外上方喷出，光点各自落到螺旋臂上，变成两个缓慢旋转的星系。搭档先是被挤的表情，然后笑出来。</p>
+        <p class="muted" style="margin-top:12px">结算画面叠在夜空上，银河在后面继续转。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="status">
+  <div class="wrap">
+    <span class="tag">进度</span>
+    <h2>现在到哪了</h2>
+    <div class="status">
+      <div class="card">
+        <h3>已经做完，并用脚本逐项测过</h3>
+        <ul class="points">
+          <li>五关里所有路人走完整路线、听到声音绕路查看再回去，都不会进墙。</li>
+          <li>触屏操作：左半屏摇杆走路，右半屏拖动转头、点一下挤，按住按钮吸。</li>
+          <li>左右判定、存量、连击、怀疑度、声音红线、输和赢。</li>
+          <li>星级、升级、按等级解锁换装和嘴吸、解锁下一关。</li>
+          <li>过关动画在真实的动画循环里自己播完并进入结算。</li>
+        </ul>
+      </div>
+      <div class="card no">
+        <h3>还没验证</h3>
+        <ul class="points">
+          <li>五关的难度。目标奶量、限时、路线都是估的，没有真人完整玩过。</li>
+          <li>真实鼠标转头的手感，以及搭档的声音实际听起来怎样。</li>
+          <li>进度存档。它依赖浏览器本地存储，测试环境里用不了。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="split">
+      <div>
+        <h3>接下来做什么</h3>
+        <ul class="points">
+          <li><b>调难度</b>：真人把四关打一遍，按实际用时重定目标和限时。</li>
+          <li><b>画风升级</b>：这一版定为 V1。V2 往日式动漫的方向走，人物和场景都更逼真。</li>
+        </ul>
+      </div>
+      <img src="shots/12-gym-weights.png" alt="健身房另一角：保安看过来，旁边是瑜伽球和卧推架">
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap muted">整个游戏是一个 HTML 文件，没有引擎、没有依赖，双击 <a href="index.html">index.html</a> 就能玩。画面里的人物和场景全部用代码画出，截图来自游戏实际渲染。</div>
+</footer>
+
+</body>
+</html>
