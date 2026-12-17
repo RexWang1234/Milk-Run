@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101512">
+<link rel="icon" href="data:,">
+<title>Milk Run · Three visual directions</title>
+<style>
+  :root{color-scheme:dark;--bg:#101412;--ink:#f8f6ec;--muted:#adb5af;--line:#384039;--accent:#ffbd70;
+    background:var(--bg);color:var(--ink);font:16px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{width:min(92vw,1472px);margin:auto}
+  header,nav,.tools,.modes,.brand,.choices,.brand span,button,a,footer{display:flex;align-items:center}
+  button,a{font:inherit;color:inherit;cursor:pointer;gap:9px;text-decoration:none;touch-action:manipulation}
+  button{background:none;border:0;padding:0}
+  button:hover,a:hover{color:var(--accent)}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+  header,.tools,footer{justify-content:space-between}
+  header{height:clamp(72px,9.7vh,105px);border-bottom:1px solid var(--line)}
+  .brand{font-size:28px;font-weight:800;letter-spacing:-1.5px;gap:10px}
+  .brand span{margin-left:13px;border-left:1px solid var(--line);padding-left:21px;font:500 15px/1.5 "Helvetica Neue",Helvetica,sans-serif;letter-spacing:0;color:var(--muted)}
+  .play{font-size:15px;font-weight:600;gap:12px}
+  .play svg,.brand svg{color:var(--accent)}
+  main{display:grid;grid-template-columns:30% 66%;gap:4%;align-items:center;margin:clamp(32px,5vh,80px) 0}
+  p,h1,h2,figure{margin:0}
+  .kicker,small,.choices span{font:500 12px/1.4 "SFMono-Regular",Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums;letter-spacing:.06em;text-transform:uppercase}
+  .kicker{color:var(--accent);display:flex;align-items:center;gap:12px}
+  .kicker:before{content:"";width:24px;height:1px;background:currentColor}
+  h1{font:normal clamp(48px,5.53vw,90px)/1.03 Georgia,"Times New Roman",serif;letter-spacing:-.055em;margin:18px 0 22px}
+  #pitch{max-width:36ch;color:#d8ded8;font-size:clamp(17px,1.45vw,22px);line-height:1.46;letter-spacing:-.012em;text-wrap:pretty}
+  .choices{gap:clamp(17px,1.8vw,32px);margin:clamp(26px,4vh,54px) 0 17px;border-bottom:1px solid var(--line)}
+  .choices button{flex-direction:column;align-items:start;position:relative;gap:3px;padding:0 0 12px;white-space:nowrap;font-size:15px;color:var(--muted)}
+  .choices button[aria-pressed=true],.choices button:hover{color:var(--ink)}
+  .choices [aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;height:2px;width:100%;background:var(--accent)}
+  .choices [aria-pressed=true] span{color:var(--accent)}
+  #gesture{color:var(--muted);font-size:clamp(15px,1.15vw,18px);min-height:4.35em;max-width:39ch;text-wrap:pretty}
+  .frame{width:100%;aspect-ratio:1.6;background:#090d0c;position:relative;overflow:hidden}
+  .frame>*{position:absolute;width:100%;height:100%;object-fit:cover;inset:0}
+  .tools{margin-top:15px;gap:8px;font-size:14px}
+  .modes{gap:20px}
+  .tools button,.tools a{min-height:36px;color:var(--muted)}
+  .tools button[aria-pressed=true]{color:var(--accent)}
+  .tools button:hover,.tools a:hover{color:white}
+  .tools .action{justify-content:center;min-width:36px}
+  .actions{display:flex;gap:7px}
+  nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3vw;border-top:1px solid var(--line)}
+  nav button{min-width:0;text-align:left;padding:clamp(16px,3vh,36px) 0;gap:clamp(12px,1.5vw,23px);position:relative}
+  nav button[aria-pressed=true]:before{content:"";height:2px;background:var(--accent);position:absolute;top:-1px;left:0;width:100%}
+  nav img{width:32%;aspect-ratio:1.68;object-fit:cover;opacity:.67;transition:opacity .2s}
+  nav button:is([aria-pressed=true],:hover) img{opacity:1}
+  nav button[aria-pressed=true] small{color:var(--accent)}
+  nav strong,nav small{display:block}
+  small{color:var(--muted);font-size:11px}
+  nav strong{font-size:clamp(18px,1.65vw,28px);font-weight:500;line-height:1.15;margin-top:5px;letter-spacing:-.03em}
+  footer{gap:30px;border-top:1px solid var(--line);padding:23px 0 38px;font-size:14px;color:var(--muted);align-items:start}
+  footer p{max-width:66ch}
+  footer strong{color:var(--ink);font-weight:500}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+  @media(max-width:930px){
+    body{width:92%}
+    main{grid-template-columns:34% 62%;margin:30px 0}
+    h1{font-size:5.9vw;margin:12px 0}
+    .kicker{font-size:11px}
+    .choices{margin:22px 0 14px}
+    nav img{width:31%;aspect-ratio:1.18;object-position:74%}
+    #pitch{font-size:16px}
+    .modes{gap:14px}
+  }
+  @media(max-width:730px){
+    body{width:90%}
+    header{height:67px}
+    .brand{font-size:23px;gap:6px}
+    .brand span{display:none}
+    .play{font-size:14px}
+    main{display:contents}
+    article{display:contents}
+    body{display:flex;flex-direction:column}
+    header{order:0}
+    nav{order:1;gap:4%;border:0}
+    nav button{flex-direction:column;align-items:start;gap:7px;padding:16px 0 19px}
+    nav button[aria-pressed=true]:before{top:auto;bottom:9px}
+    nav img{width:100%;aspect-ratio:1.7}
+    nav small{display:none}
+    nav strong{margin:0;font-size:clamp(14px,3.6vw,19px)}
+    .summary{order:2;margin:15px 0 0}
+    h1{font-size:clamp(43px,11vw,60px);margin:8px 0 10px}
+    #pitch,#gesture{max-width:100%}
+    .choices{order:3;margin:20px 0 16px;gap:26px}
+    .choices button{flex-direction:row;align-items:baseline;gap:8px;font-size:14px}
+    figure{order:4}
+    .tools{font-size:13px;margin-top:7px}
+    .tools button{gap:5px}
+    #gesture{order:5;margin:12px 0 20px;min-height:0}
+    footer{order:6;display:grid;gap:15px;padding-top:18px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="20" height="33" viewBox="0 0 20 33" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h8v7c0 4 5 5 5 10v10q0 3-3 3H4q-3 0-3-3V19c0-5 5-6 5-10Z"/><path d="M4 2h12M1 20q4-3 9 0t9 0"/><path d="M2 21q4-3 8 0t8 0v9H2Z" fill="currentColor"/></svg>
+    Milk Run <span>Visual directions</span>
+  </div>
+  <a class="play" id="play" href="../index.html#stop-1">Play this stop
+    <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 16 15 3M3 3h12v12"/></svg>
+  </a>
+</header>
+<main>
+  <article aria-live="polite">
+    <div class="summary">
+      <div class="kicker" id="style"></div>
+      <h1 id="name"></h1>
+      <p id="pitch"></p>
+    </div>
+    <div class="choices" role="group" aria-label="Stop">
+      <button><span></span><b></b></button>
+      <button><span></span><b></b></button>
+    </div>
+    <p id="gesture"></p>
+  </article>
+  <figure>
+    <div class="frame">
+      <img id="still" alt="">
+      <video id="clip" hidden muted loop playsinline preload="none"></video>
+    </div>
+    <figcaption class="tools">
+      <div class="modes" role="group" aria-label="Preview type">
+        <button id="art"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="3" width="18" height="14" rx="1"/><circle cx="6" cy="8" r="1.6"/><path d="M2 16l5-5 3 3 5-6 4 4"/></svg>Concept still</button>
+        <button id="motion"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 1 15 8 2 15Z"/></svg>Gameplay</button>
+      </div>
+      <div class="actions">
+        <button id="pause" hidden>Pause</button>
+        <a id="open" class="action" aria-label="Open full size" title="Open full size" target="_blank" rel="noopener">
+          <svg width="19" height="19" viewBox="0 0 19 19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 7V2h5m5 0h5v5m0 5v5h-5m-5 0H2v-5"/></svg>
+        </a>
+      </div>
+    </figcaption>
+  </figure>
+</main>
+<nav aria-label="Choose a visual direction">
+  <button><img src="art/first-light.jpg" alt=""><span><small>01 / Morning</small><strong>First Light</strong></span></button>
+  <button><img src="art/quiet-hours.jpg" alt=""><span><small>02 / Day</small><strong>Quiet Hours</strong></span></button>
+  <button><img src="art/last-train.jpg" alt=""><span><small>03 / Night</small><strong>Last Train</strong></span></button>
+</nav>
+<footer>
+  <p><strong>First Light sets the tone.</strong> Follow Jian and Ray from the morning commute through the stillness of Quiet Hours to the dark windows of Last Train.</p>
+  <p>The menu pairs an illustrated cover with five photographic scenes. All six stills are AI-generated. Gameplay shows the offline game’s 3D characters and scenery. These silent clips use staged viewpoints and timing.</p>
+</footer>
+<script>
+const directions = [
+  ['First Light','Street documentary','Jian and Ray are the only ones dressed for the beach. Everyone else is trying to catch the bus.'],
+  ['Quiet Hours','Observational comedy','Hold the shot long enough to learn a stranger’s routine. A pause in the middle of a page turn gives you a moment to hide.'],
+  ['Last Train','Night suspense','Let the ride home feel a little too exposed. Warm skin catches the last daylight in the gym. By the next stop, every dark window is a mirror.']
+];
+const stops = [
+  ['07:40','Bus Stop','first-light','Jian looks back at Ray as they jog along the waterfront at sunrise.',
+    'Watch the two rings follow Jian’s breathing. When the bottle fills, he breaks into a dance on the pavement.'],
+  ['08:05','On the Bus','on-the-bus','A commuter on an early morning bus looks over her shoulder.',
+    'Ray glances left as a passenger starts to turn. Hit Hide and he’ll pretend to check his watch.'],
+  ['10:30','Library','quiet-hours','A librarian pauses between the stacks, watching over her glasses as she shelves a book.',
+    'Watch the reader in green. His hands settle, the book drops a few inches and he straightens in his chair.'],
+  ['15:20','Mall','mall','A security guard reaches for his shoulder radio in a sunlit mall.',
+    'Follow a shopper past the display windows. Her stride and the swing of her bag tell you how long you have before she passes.'],
+  ['18:45','Gym','gym','A man pauses in a gym lit by late afternoon light.',
+    'Watch the lifter beside the bench. He lowers the weights and turns between sets while the coach walks the floor.'],
+  ['22:10','Subway','last-train','A passenger and a reflection in the dark glass of a train window.',
+    'Follow the phone as it dips. When the rider looks up, you can catch the movement in the glass behind the seat.']
+];
+const el = id => document.getElementById(id);
+const nav = Array.from(document.querySelectorAll('nav button'));
+const locations = Array.from(document.querySelectorAll('.choices button'));
+const clip = el('clip');
+const pressed = (node,on) => node.setAttribute('aria-pressed',String(on));
+let index = 0, moving = false;
+function show(stop, video) {
+  const direction = Math.floor(stop/2);
+  const [name,style,pitch] = directions[direction];
+  const [,place,key,alt,gesture] = stops[stop];
+  index = stop;
+  moving = video;
+  nav.forEach((button,i) => pressed(button,i === direction));
+  locations.forEach((button,i) => {
+    const [time,title] = stops[direction*2+i];
+    button.querySelector('span').textContent = time;
+    button.querySelector('b').textContent = title;
+    pressed(button,i === index%2);
+  });
+  el('name').textContent = name;
+  el('style').textContent = style;
+  el('pitch').textContent = pitch;
+  el('gesture').textContent = gesture;
+  el('play').href = '../index.html#stop-' + (index+1);
+  el('play').setAttribute('aria-label','Play this stop · '+place);
+  el('still').src = 'art/'+key+'.jpg';
+  el('still').alt = alt;
+  el('still').hidden = video;
+  el('pause').hidden = clip.hidden = !video;
+  pressed(el('art'),!video);
+  pressed(el('motion'),video);
+  clip.pause();
+  if (video) {
+    clip.setAttribute('aria-label',place+' gameplay. '+gesture);
+    clip.src = 'motion/'+key+'.mp4';
+    clip.play().catch(() => { el('pause').textContent = 'Play'; });
+  }
+  el('open').href = video ? clip.src : el('still').src;
+  document.documentElement.style.setProperty('--accent',['#ffbd70','#c1d59b','#8fd0dc'][direction]);
+}
+function select(stop, video) {
+  const hash = '#'+stops[stop][2]+(video?'/gameplay':'');
+  if (location.hash !== hash) location.hash = hash;
+  else show(stop,video);
+}
+function route(){
+  const [key, mode] = location.hash.slice(1).split('/');
+  show(Math.max(0,stops.findIndex(s=>s[2]===key)),mode==='gameplay');
+}
+nav.forEach((button,i) => button.onclick = () => select([0,2,5][i],moving));
+locations.forEach((button,i) => button.onclick = () => select(index-index%2+i,moving));
+el('art').onclick = () => select(index,false);
+el('motion').onclick = () => select(index,true);
+el('pause').onclick = () => {
+  if (clip.error) clip.load();
+  if (clip.paused) clip.play().catch(() => { el('pause').textContent = 'Retry'; });
+  else clip.pause();
+};
+clip.onpause = () => el('pause').textContent = 'Play';
+clip.onplaying = () => el('pause').textContent = 'Pause';
+clip.onerror = () => el('pause').textContent = 'Retry';
+addEventListener('hashchange',route);
+route();
+</script>
+</body>
+</html>

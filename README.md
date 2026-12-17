@@ -2,11 +2,13 @@
 
 **Fill the bottle. Don’t get caught.** A first-person stealth comedy that plays offline in a single HTML file.
 
-**Adults only (18+).** The game features consenting adult characters, cartoon shirtlessness and suggestive humor.
+Pick a topless partner and use the two rings on his chest to fill the bottle. Watch the people around you. A commuter reaching for a rail or a reader lowering a book can give you just enough time to hide.
 
-[Watch the 3.5-second victory dance](shots/milk-run-victory.mp4) · [See the controls](#controls) · [Explore all six stops](#one-day-six-stops)
+**Adults only (18+).** The game features consenting adults and suggestive humor.
 
-![Milk Run menu with all six stops and the 80 ml starter bottle](shots/milk-run-menu.png)
+[Watch the movement preview](design/motion/character-movement.mp4) · [Compare the concepts and gameplay](design/index.html) · [See the controls](#controls) · [Explore all six stops](#one-day-six-stops)
+
+![Milk Run menu with all six stops and the 80 ml starter bottle](design/preview/menu.png)
 
 ## Start playing
 
@@ -15,6 +17,8 @@
 3. Pick any stop and press **Play**. Tap **Squeeze** to fill the bottle. When someone turns, tap **Hide** once. Wait for the all clear, then squeeze again.
 
 Returning players can select **Quick play** to try the two short rounds with their existing save.
+
+![The first stop in WebGL with Jian and both rings](design/preview/first-light.png)
 
 ## Your first two wins
 
@@ -48,7 +52,7 @@ On desktop, continuous turning lets you look past the edge of the window. You ca
 - **Pause between bursts** for a second to save what you’re holding. Too much noise spills half the amount at risk.
 - **Watch for a turn.** A last-second Hide during slow motion gives you a 25% bonus. At 100% suspicion, you’re caught.
 
-![The second bottle’s Hide cue on the bus](shots/milk-run-hide.png)
+![The second bottle’s Hide cue on the bus](design/preview/turn.png)
 
 ## One day, six stops
 
@@ -62,6 +66,18 @@ On desktop, continuous turning lets you look past the edge of the window. You ca
 | 22:10 | Subway | 550 ml | 70 s | Quiet stations and boarding passengers |
 
 All six stops are open from the start. Choose a location on the menu with a click, a tap or keys 1–6. To switch mid-run, use **Pause → Menu**. The table lists full bottles. Earn extra stars for staying below 50% suspicion and finishing within the speed target. You can take as long as you like to finish. Stars unlock partners, wardrobe options and Boost. The daily challenge has its own record and requires player level 3 for Boost.
+
+## Visual directions
+
+The [14-second movement preview](design/motion/character-movement.mp4) opens with a [staged waterfront walk](design/preview/waterfront.png) featuring Jian and Ray, then shows Ray checking his watch on the bus and Jian celebrating a win.
+
+Open [the comparison page](design/index.html) locally with its `art` and `motion` folders. Choose a time, then switch between the menu still and a short, silent clip from the game. The captures use staged camera positions and timing to show specific animations. **Play this stop** opens the corresponding location in the game menu.
+
+| Direction | What to watch | In-game clips |
+|---|---|---|
+| First Light | Low sun on the waterfront, Jian’s sidestep after a win, Ray glancing left and checking his watch | [Bus Stop](design/motion/first-light.mp4) · [On the Bus](design/motion/on-the-bus.mp4) |
+| Quiet Hours | A reader lowers a book and a shopper walks past a row of windows | [Library](design/motion/quiet-hours.mp4) · [Mall](design/motion/mall.mp4) |
+| Last Train | A lifter turns between sets and a passenger looks up from a phone in the dark glass | [Gym](design/motion/gym.mp4) · [Subway](design/motion/last-train.mp4) |
 
 ## Saves
 
@@ -78,15 +94,16 @@ Append `?dev` to the page URL for tuning and run logs. Up to 300 recent attempts
 
 | Path | What it is |
 |---|---|
-| `index.html` | The game, English version. About 5,800 lines of HTML, CSS and JavaScript in one file |
+| `index.html` | The offline game, including all six menu stills and the character textures |
 | `v1/` | Archived first version, showcase and screenshots |
-| `shots/` | Screenshots and victory preview. `milk-run-*` are the most recent |
+| `design/` | Visual directions, [image prompts](design/PROMPTS.md), source JPEGs, [painted faces](design/cast/faces.jpg), [figure studies](design/cast/figures.jpg) and [bystander portraits](design/cast/portraits.jpg), gameplay captures and current screenshots |
+| `shots/` | Screenshots and previews from earlier versions |
 
 ### Inside `index.html`
 
-- **Rendering.** Three stacked canvases combine a 2D sky, a hand-written WebGL scene (toon lighting, height-map shadows, props built from small boxes, people as billboards) and a 2D overlay (hands, targets, HUD, effects). If WebGL is unavailable it falls back to a Canvas raycaster.
+- **Rendering.** The WebGL scene shares a camera and depth buffer across the city, furniture and articulated cast. Lighting changes by location, with low sunlight outdoors and reflections in the subway windows. The sky and first-person gloves, targets and HUD use separate 2D canvases. Browsers without WebGL use a Canvas raycaster with illustrated characters.
 - **Maps.** Each level is a character grid in `LEVELS`. Props smaller than a cell have their own collision footprint (`FOOT`), and anything in `LOWH` does not block sight. Players can jump over props under 0.6 units high.
-- **People.** Bystanders are generated from a seed (`castLook`) and drawn with an 8-frame walk cycle. The partner is drawn from per-build proportions (`BUILDS`) with 15 expressions and a 16-frame walk.
+- **People.** The game builds indexed meshes for the partners (`partnerRig`) and seeded bystanders (`crowdRig`). The hips and shoulders turn in opposite directions as the feet roll from heel to toe. When you hide, your partner checks his watch. The painted face and body textures follow the geometry, with a separate portrait atlas for bystanders. The two rings and the hand controls follow points on the moving chest. The illustrated design sheets and walk cycles are available for the Canvas fallback.
 - **Sound.** The `Amb` module synthesizes one ambience per level, footsteps by floor material and positional one-shots with Web Audio.
 
 ### Debug hooks
